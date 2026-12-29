@@ -31,8 +31,9 @@ measure: .build/measure
 verify:
 	./scripts/verify.sh
 
-test:
+test: measure
 	./scripts/test.sh
+	/usr/bin/python3 -B Tests/MeasureTests.py
 
 preview:
 	./scripts/preview.sh

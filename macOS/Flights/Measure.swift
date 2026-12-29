@@ -44,7 +44,9 @@ enum Measure {
         let flight = args.count == 6
         if visible && args[4] != "2160" { throw Failure("Use 2160 for fixed 4K in fullscreen.") }
         let metal = args[3] != "opengl"
-        let session = try EngineSession(game: game, mode: .check, root: root, contents: contents)
+        // Let the session create the disposable profile and install the flight
+        // plan once. Only the process below decides which runtime to execute.
+        let session = try EngineSession(game: game, mode: flight ? .showFlight : .check, root: root, contents: contents)
         defer { session.cleanUp() }
         let folder = session.directory
         let data = folder.appending(path: "_appdata_")
@@ -61,9 +63,8 @@ enum Measure {
                      "-force_flushlog", mode, "-fsltx", "fsgame.ltx", "-mac_extreme", "-mac_uncapped",
                      "-mac_far", "-mac_grass", "-mac_shafts", "-mac_nocounter"]
         if flight {
-            let tour = WindowFlight(game: game)
-            try tour.prepare(in: folder, resources: contents.appending(path: "Resources"))
-            flags += ["-mac_flight", "-start", "server(\(tour.level)/single) client(localhost)"]
+            let level = WindowFlight(game: game).level
+            flags += ["-mac_flight", "-start", "server(\(level)/single) client(localhost)"]
         } else {
             try CampaignSave.prepare(URL(filePath: args[6]), in: data, game: game)
             flags += ["-start", "server(benchmark/single/alife/load) client(localhost)"]
