@@ -13,6 +13,9 @@
 #include "alife_space.h"
 #include "xrCore/client_id.h"
 #include "xrCore/clsid.h"
+#ifdef XR_PLATFORM_APPLE
+#include "MacObjectNames.h"
+#endif
 
 class NET_Packet;
 class xrClientData;
@@ -143,6 +146,9 @@ public:
     {
         xr_free(s_name_replace);
         s_name_replace = xr_strdup(s);
+#ifdef XR_PLATFORM_APPLE
+        MacObjectNames::changed();
+#endif
     };
     virtual Fvector& position();
     virtual Fvector& angle();

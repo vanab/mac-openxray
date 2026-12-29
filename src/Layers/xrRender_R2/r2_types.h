@@ -57,6 +57,9 @@ namespace xray::render::RENDER_NAMESPACE
 
 #define     r2_jitter           "$user$jitter_"     // --- dither
 #define     r2_jitter_mipped    "$user$jitter_mipped" // --- dither
+#ifdef XR_PLATFORM_APPLE
+#define r2_mac_ao_taps "$user$mac_ao_taps"
+#endif
 #define     r2_sunmask          "sunmask"
 
 #define     r2_base             "$user$base"

@@ -7,10 +7,25 @@ f_deffer _main ( p_bumped I )
   f_deffer	O;
 
   surface_bumped 	S 	= sload 	(I);
+#ifdef XR_MAC_FACE
+    // sload doubles bump contrast. Keep the high quality parallax lookup,
+    // but reduce the amplification of small variations in the skin normal.
+    S.normal.z *= 1.3;
+#endif
 
   // Sample normal, rotate it by matrix, encode position 
   float3 Ne				= mul       (float3x3(I.M1, I.M2, I.M3), S.normal);
-		Ne				= normalize	(Ne);
+#ifdef XR_MAC_FACE
+    // Thin eyelids can interpolate all the way to a back-facing normal
+    // within one pixel. Apply a continuous bound without screen derivatives.
+    float3 viewDir = normalize(-I.position.xyz);
+    Ne = dot(Ne, Ne) > 1e-10 ? normalize(Ne) : viewDir;
+    float delta = 0.55 - dot(Ne, viewDir);
+    float lift = 0.5 * (delta + sqrt(delta * delta + 0.015));
+    Ne = normalize(Ne + lift * viewDir);
+#else
+    Ne = normalize(Ne);
+#endif
 
 	// hemi,sun,material
 	float 	ms	= xmaterial		;
@@ -35,5 +50,11 @@ f_deffer _main ( p_bumped I )
 //								float4 	(I.position.xyz, ms),
 								float4	(S.base.xyz, 								S.gloss	) );
 
+#if defined(XR_MAC_FACE) && defined(GBUFFER_OPTIMIZATION) && !defined(USE_MSAA)
+    // Shift the FP16 exponent by 16. The material and hemisphere use
+    // only the sign, mantissa and low two exponent bits. [32,8192)
+    // becomes [1/2048,1/8), still a normal half with no precision loss.
+    O.position.w *= (1.0 / 65536.0);
+#endif
   return O;
 }

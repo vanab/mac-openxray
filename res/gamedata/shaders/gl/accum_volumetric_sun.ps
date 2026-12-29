@@ -30,6 +30,14 @@
 
 #include "shadow.h"
 
+#if defined(XR_METAL) && defined(XR_MAC_SUN_RAYS) && defined(GBUFFER_OPTIMIZATION) && !defined(USE_MSAA) && SUN_SHAFTS_QUALITY == 3
+#define XR_SUN_BOUNDS
+layout(std430, set = 1, binding = 1) readonly buffer XRSunBounds
+{
+    vec2 xrSunLimit[256 * 256];
+};
+#endif
+
 uniform float4 volume_range;	//	x - near plane, y - far plane
 uniform float4 sun_shafts_intensity;
 uniform float4 screen_res;
@@ -87,6 +95,70 @@ float4 	_main (v2p_volume  I)
 
  	if (depth < 0.01) res = max_density; // filter for the sky
 
+#if defined(FILTER_LOW) && defined(XR_MAC_SUN_RAYS)
+    // Sun cascades normally use an orthographic transform. Only skip the
+    // divide if the homogeneous coordinate stays exactly one for the march.
+    // Depth decreases monotonically for points in front of the eye.
+    // Evaluate two PCF taps at a time at the sole mip level. Keep the
+    // jittered step, near cutoff, sample count and accumulation order.
+    if (current.w == 1.0 && delta.w == 0.0)
+    {
+        float3 ray = current.xyz;
+        float3 step3 = delta.xyz;
+        // A limit is the distance from the eye for which every possible
+        // PCF tap in this tile is dark (x) or lit (y). Zero means unknown.
+        float stopDepth = 0.3;
+#ifdef XR_SUN_BOUNDS
+        int2 tile = clamp(int2(pos2d.xy) / 32, int2(0), int2(255));
+        float2 limits = xrSunLimit[tile.y * 256 + tile.x];
+        if (depth > 1024.0 || abs(J0.x) > 1.0)
+            limits = vec2(0.0);
+        stopDepth = max(stopDepth, max(limits.x, limits.y));
+#endif
+        int i = 0;
+        for (; i < RAY_SAMPLES; i += 2)
+        {
+            if (depth <= stopDepth)
+                break;
+            res += density * textureLod(s_smap, ray, 0.0);
+            depth -= deltaDepth;
+            ray -= step3;
+            res += (depth > 0.3 ? density : 0.0) * textureLod(s_smap, ray, 0.0);
+            depth -= deltaDepth;
+            ray -= step3;
+        }
+#ifdef XR_SUN_BOUNDS
+        // A fully shadowed tail contributes zero. In light, keep the exact
+        // jittered step, number of additions and 0.3 m near cutoff.
+        if (limits.y > 0.3 && depth > 0.3)
+        {
+            for (; i < RAY_SAMPLES; i += 2)
+            {
+                if (depth <= 0.3)
+                    break;
+                res += density;
+                depth -= deltaDepth;
+                res += depth > 0.3 ? density : 0.0;
+                depth -= deltaDepth;
+            }
+        }
+#endif
+    }
+    else
+    {
+        for (int i = 0; i < RAY_SAMPLES; i += 2)
+        {
+            if (depth <= 0.3)
+                break;
+            res += density * textureLod(s_smap, current.xyz / current.w, 0.0);
+            depth -= deltaDepth;
+            current -= delta;
+            res += (depth > 0.3 ? density : 0.0) * textureLod(s_smap, current.xyz / current.w, 0.0);
+            depth -= deltaDepth;
+            current -= delta;
+        }
+    }
+#else
 	for ( int i=0; i < RAY_SAMPLES; ++i )
 	{
 		if (depth > 0.3)
@@ -105,6 +177,7 @@ float4 	_main (v2p_volume  I)
 		depth -= deltaDepth;
 		current -= delta;
 	}
+#endif
 
 	float fSaturation = -Ldynamic_dir.z;
 

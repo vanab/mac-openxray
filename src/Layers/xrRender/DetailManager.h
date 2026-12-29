@@ -53,6 +53,9 @@ extern float ps_current_detail_height;
 class ECORE_API CDetailManager
 {
 public:
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    static u32 macBatchCapacity();
+#endif
     struct SlotItem
     { // один кустик
         float scale;
@@ -66,13 +69,34 @@ public:
 #endif
     };
 
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    struct SlotItemVec : xr_vector<SlotItem*>
+    {
+        u32 previousIndex = ~0u;
+
+        // Both slot recycling and a new fade/LOD calculation clear all
+        // three lists before inserting or changing any of their instances.
+        void clear() noexcept
+        {
+            previousIndex = ~0u;
+            xr_vector<SlotItem*>::clear();
+        }
+    };
+#else
     using SlotItemVec = xr_vector<SlotItem*>;
+#endif
 
     // Items of one slot part to render, with the bounds of their slot.
     struct VisibleItems
     {
         SlotItemVec* items;
         const Fsphere* sphere;
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        u32 rowOffset{};
+        u32 rowCount{};
+        Fbox modelBounds{};
+        float windHeight{};
+#endif
 
         bool intersects(const Fsphere* bounds) const
         {
@@ -83,7 +107,13 @@ public:
     struct SlotPart
     { //
         u32 id; // ID модельки
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        // Tile-local vectors can grow independently. Render lists receive
+        // pointers only after the synchronous terrain update has finished.
+        xr_vector<SlotItem> items;
+#else
         SlotItemVec items; // список кустиков
+#endif
         SlotItemVec r_items[3]; // список кустиков for render
     };
 
@@ -158,6 +188,40 @@ public:
 
     DetailVec objects;
     vis_list m_visibles[3]; // 0=still, 1=Wave1, 2=Wave2
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    xr_vector<Fvector4> macDetailRows, macPreviousRows;
+    vis_list macPreviousLists[3];
+    // A point light can have six different face frusta but only one
+    // influence sphere. Keep just the latest sphere for each wind group.
+    struct MacLightSlots
+    {
+        Fsphere light{};
+        bool valid = false;
+        vis_list slots;
+
+        const vis_list& select(const vis_list& visible, const Fsphere& bounds)
+        {
+            if (valid && light.P.x == bounds.P.x && light.P.y == bounds.P.y &&
+                light.P.z == bounds.P.z && light.R == bounds.R)
+                return slots;
+
+            light = bounds;
+            slots.resize(visible.size());
+            for (size_t i = 0; i < visible.size(); ++i)
+            {
+                auto& group = slots[i];
+                group.clear();
+                for (const auto& slot : visible[i])
+                    if (slot.intersects(&bounds))
+                        group.push_back(slot);
+            }
+            valid = true;
+            return slots;
+        }
+    };
+    MacLightSlots macLightSlots[3];
+    void packMacDetails();
+#endif
 
 #ifndef _EDITOR
     xrXRC xrc;

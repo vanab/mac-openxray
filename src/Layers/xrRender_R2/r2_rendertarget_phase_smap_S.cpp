@@ -20,6 +20,11 @@ void CRenderTarget::phase_smap_spot_clear(CBackend& cmd_list)
 
 void CRenderTarget::phase_smap_spot(CBackend& cmd_list, light* L)
 {
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    // All face draws run on the immediate GL context. The atlas was attached
+    // and cleared once by phase_smap_spot_clear. Only the viewport changes.
+    cmd_list.inheritShadowTargets(RCache);
+#else
     rt_smap_depth->set_slice_write(cmd_list.context_id, 0); // TODO: it is possible to increase lights batch size
                                                             // by rendering into different smap array slices in parallel
     cmd_list.set_pass_targets(
@@ -28,6 +33,7 @@ void CRenderTarget::phase_smap_spot(CBackend& cmd_list, light* L)
         nullptr,
         rt_smap_depth
     );
+#endif
     const D3D_VIEWPORT viewport = { L->X.S.posX, L->X.S.posY, L->X.S.size, L->X.S.size, 0.f, 1.f };
     cmd_list.SetViewport(viewport);
 

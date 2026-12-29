@@ -343,6 +343,18 @@ void CModelPool::DeleteInternal(dxRender_Visual*& V, BOOL bDiscard)
     V = nullptr;
 }
 
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+namespace
+{
+// Particle groups on independent scene workers share the renderer's pool.
+Lock& deferredModelLock()
+{
+    static Lock lock;
+    return lock;
+}
+}
+#endif
+
 void CModelPool::Delete(dxRender_Visual*& V, BOOL bDiscard)
 {
     if (nullptr == V)
@@ -350,6 +362,9 @@ void CModelPool::Delete(dxRender_Visual*& V, BOOL bDiscard)
     if (g_bRendering)
     {
         VERIFY(!bDiscard);
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        ScopeLock guard{ &deferredModelLock() };
+#endif
         ModelsToDelete.push_back(V);
     }
     else
@@ -361,9 +376,21 @@ void CModelPool::Delete(dxRender_Visual*& V, BOOL bDiscard)
 
 void CModelPool::DeleteQueue()
 {
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    // Detach a complete batch on the main thread. Destruction may in turn
+    // release child effects, so never invoke it under the queue lock.
+    decltype(ModelsToDelete) pending;
+    {
+        ScopeLock guard{ &deferredModelLock() };
+        pending.swap(ModelsToDelete);
+    }
+    for (auto& model : pending)
+        DeleteInternal(model);
+#else
     for (u32 it = 0; it < ModelsToDelete.size(); it++)
         DeleteInternal(ModelsToDelete[it]);
     ModelsToDelete.clear();
+#endif
 }
 
 void CModelPool::Discard(dxRender_Visual*& V, BOOL b_complete)

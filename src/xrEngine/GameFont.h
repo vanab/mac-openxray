@@ -46,6 +46,8 @@ protected:
     float fCurrentX, fCurrentY;
     Fvector2 vInterval;
     float fHeight;
+    // Atlas dimensions stay in texels. Scale glyphs and their advances together.
+    float glyphScale{1.f};
     float fXStep;
     float fYStep;
     float fTCHeight;

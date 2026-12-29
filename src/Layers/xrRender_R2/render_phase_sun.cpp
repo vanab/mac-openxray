@@ -1,6 +1,9 @@
 #include "stdafx.h"
 
 #include "r2_R_sun_support.h"
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+#include "MetalDriver.h"
+#endif
 #include "xrCore/Threading/ParallelFor.hpp"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -13,10 +16,27 @@ void render_sun::init()
     m_sun_cascades[0].size = 20;
     m_sun_cascades[0].bias = m_sun_cascades[0].size * fBias;
 
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    // Keep the near cascade sharp. Distribute extra distance between the
+    // middle and far cascades, using the original layout at sun_far = 100.
+    const float scale = std::max(1.f, ps_r2_sun_far / 100.f);
+    m_sun_cascades[1].size = 40.f * sqrtf(scale);
+#else
     m_sun_cascades[1].size = 40;
+#endif
     m_sun_cascades[1].bias = m_sun_cascades[1].size * fBias;
 
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    m_sun_cascades[2].size = 160.f * scale;
+    static bool reported = false;
+    if (!reported)
+    {
+        reported = true;
+        Msg("* Mac shadows %.1f, %.1f, %.1f at %u", m_sun_cascades[0].size, m_sun_cascades[1].size, m_sun_cascades[2].size, (unsigned)RImplementation.o.smapsize);
+    }
+#else
     m_sun_cascades[2].size = 160;
+#endif
     m_sun_cascades[2].bias = m_sun_cascades[2].size * fBias;
 
     // 	for( u32 i = 0; i < cascade_count; ++i )
@@ -243,6 +263,18 @@ void render_sun::calculate()
             cull_xform[cascade_ind].mulB_44(adjust);
         }
 
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        // Parallel camera and light rays leave the caster volume empty. Use the
+        // snapped map's side planes, padded for wind, without limiting light depth.
+        if (cull_planes.empty())
+        {
+            auto& view = cull_frustum[cascade_ind];
+            view.CreateFromMatrix(cull_xform[cascade_ind], FRUSTUM_P_LRTB);
+            for (size_t j = 0; j < view.p_count; ++j)
+                view.planes[j].d -= 1.f;
+        }
+#endif
+
         m_sun_cascades[cascade_ind].xform = cull_xform[cascade_ind];
 
         s32 limit = RImplementation.o.smapsize - 1;
@@ -295,6 +327,24 @@ void render_sun::render()
         m_sun_cascades[R__NUM_SUN_CASCADES - 1].reset_chain = last_cascade_chain_mode;
 
     // Render shadow-map
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    // All three shadow maps must be rendered. Empty cascades rely on the
+    // original target, and min/max and translucent shadows need other passes.
+    bool groupLighting = !RImplementation.o.support_rt_arrays && !o.mt_draw_enabled &&
+        !RImplementation.o.Tshadows && RImplementation.o.HW_smap && R__NUM_SUN_CASCADES == 3 &&
+        !RImplementation.Target->use_minmax_sm_this_frame();
+    for (u32 i = 0; groupLighting && i < R__NUM_SUN_CASCADES; ++i)
+    {
+        const auto& graph = RImplementation.get_context(contexts_ids[i]);
+        groupLighting = !(graph.mapNormalPasses[0][0].empty() && graph.mapMatrixPasses[0][0].empty()) &&
+            graph.mapNormalPasses[1][0].empty() && graph.mapMatrixPasses[1][0].empty() &&
+            graph.mapSorted.empty();
+    }
+    if (groupLighting)
+        groupLighting = xrmetal::beginSunCascades(RImplementation.Target->rt_smap_depth->pRT);
+#else
+    constexpr bool groupLighting = false;
+#endif
     const auto render_cascade = [&, this](const TaskRange<u32>& range)
     {
         for (u32 cascade_ind = range.begin(); cascade_ind != range.end(); ++cascade_ind)
@@ -310,6 +360,10 @@ void render_sun::render()
                 !dsgraph.mapSorted.empty();
             if (bNormal || bSpecial)
             {
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+                if (groupLighting)
+                    xrmetal::selectSunCascade(cascade_ind, true);
+#endif
                 RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, sun, cascade_ind);
                 dsgraph.cmd_list.set_xform_world(Fidentity);
                 dsgraph.cmd_list.set_xform_view(Fidentity);
@@ -328,7 +382,7 @@ void render_sun::render()
                 }
             }
 
-            if (!RImplementation.o.support_rt_arrays)
+            if (!groupLighting && !RImplementation.o.support_rt_arrays)
             {
                 accumulate_cascade(cascade_ind);
             }
@@ -342,6 +396,16 @@ void render_sun::render()
     else
     {
         render_cascade(TaskRange<u32>(0, R__NUM_SUN_CASCADES));
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        if (groupLighting)
+        {
+            for (u32 i = 0; i < R__NUM_SUN_CASCADES; ++i)
+            {
+                xrmetal::selectSunCascade(i, false);
+                accumulate_cascade(i);
+            }
+        }
+#endif
     }
 }
 

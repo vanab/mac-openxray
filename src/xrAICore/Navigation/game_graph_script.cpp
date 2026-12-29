@@ -13,6 +13,10 @@
 
 #include "xrScriptEngine/script_space.hpp"
 
+#ifdef XR_PLATFORM_APPLE
+#include "CSBridge.h"
+#endif
+
 const CGameGraph* get_game_graph() { return &GEnv.AISpace->game_graph(); }
 const CGameGraph::CHeader* get_header(const CGameGraph* self_) { return (&self_->header()); }
 bool get_accessible1(const CGameGraph* self_, const u32& vertex_id) { return (self_->accessible(vertex_id)); }
@@ -39,6 +43,17 @@ void CGameGraph::script_register(lua_State* luaState)
 {
     using namespace luabind;
     using namespace luabind::policy;
+#ifdef XR_PLATFORM_APPLE
+    if (std::strstr(Core.Params, "-cs "))
+    {
+        lua_register(luaState, "xr_cs_sort_front", CSSquadTasks::sortFront);
+        lua_register(luaState, "xr_cs_assign", +[](lua_State* L) -> int
+        {
+            const auto* graph = GEnv.AISpace ? GEnv.AISpace->get_game_graph() : nullptr;
+            return graph ? CSSquadTasks::solve(L, *graph) : 0;
+        });
+    }
+#endif
 
     module(luaState)
     [

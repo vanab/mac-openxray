@@ -81,6 +81,10 @@ struct ECORE_API R_constant_load
 #elif defined(USE_OGL)
     GLuint location;
     GLuint program;
+#ifdef XR_PLATFORM_APPLE
+    // Only non-array locations are eligible for uniform reuse.
+    bool macSingle{};
+#endif
 
     R_constant_load() : index(u16(-1)), cls(u16(-1)), location(0), program(0) {};
 #else
@@ -92,6 +96,10 @@ struct ECORE_API R_constant_load
 #if defined(USE_DX11)
         return (index == C.index) && (cls == C.cls);
 #elif defined(USE_OGL)
+#ifdef XR_PLATFORM_APPLE
+        if (macSingle != C.macSingle)
+            return false;
+#endif
         return (index == C.index) && (cls == C.cls) && (location == C.location) && (program == C.program);
 #else
 #   error No graphics API selected or enabled!

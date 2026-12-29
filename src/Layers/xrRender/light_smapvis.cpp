@@ -11,11 +11,26 @@ smapvis::smapvis()
 }
 smapvis::~smapvis()
 {
+#if !defined(XR_PLATFORM_APPLE) || !defined(USE_OGL)
     flushoccq();
+#endif
     invalidate();
 }
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+void smapvis::discardQuery()
+{
+    if (testQ_pending)
+    {
+        RImplementation.HWOCC.occq_discard(testQ_id);
+        testQ_pending = false;
+    }
+}
+#endif
 void smapvis::invalidate()
 {
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    discardQuery();
+#endif
     state = state_counting;
     testQ_V = 0;
     frame_sleep = Device.dwFrame + ps_r__LightSleepFrames;
@@ -32,6 +47,9 @@ void smapvis::begin()
         break;
     case state_working:
         // mark already known to be invisible visuals, set breakpoint
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        discardQuery(); // a skipped frame may not have called flushoccq
+#endif
         testQ_V = 0;
         testQ_id = 0;
         mark();
@@ -74,6 +92,9 @@ void smapvis::end()
             dsgraph.insert_static(testQ_V);
             dsgraph.render_graph(0);
             RImplementation.occq_end(testQ_id);
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+            testQ_pending = true;
+#endif
             testQ_frame = Device.dwFrame + 1; // get result on next frame
         }
         break;
@@ -90,6 +111,11 @@ void smapvis::flushoccq()
         return;
     if ((state != state_working) || (!testQ_V))
         return;
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    if (!testQ_pending)
+        return;
+    testQ_pending = false;
+#endif
     const auto fragments = RImplementation.occq_get(testQ_id);
     if (0 == fragments)
     {

@@ -37,6 +37,12 @@ set_target_properties(xr_3da PROPERTIES
     PREFIX ""
 )
 
+if (APPLE AND XRAY_MACOS_PROBE)
+    target_sources(xr_3da PRIVATE "${XRAY_MACOS_PROBE}")
+    target_compile_definitions(xr_3da PRIVATE XRAY_MACOS_PROBE)
+    target_link_libraries(xr_3da PRIVATE xrLuaJIT OpenAL::OpenAL)
+endif()
+
 install(TARGETS xr_3da RUNTIME
     DESTINATION "${CMAKE_INSTALL_BINDIR}"
 )

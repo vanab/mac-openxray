@@ -94,6 +94,9 @@ void CBlender_combine::Compile(CBlender_Compile& C)
         C.r_Sampler_clf("sky_s1", r2_T_sky1);
         C.r_Sampler_rtf("s_occ", r2_RT_ssao_temp);
         C.r_Sampler_rtf("s_half_depth", r2_RT_half_depth);
+#ifdef XR_PLATFORM_APPLE
+        C.r_Sampler_rtf("macAoTaps", r2_mac_ao_taps);
+#endif
 
         jitter(C);
 

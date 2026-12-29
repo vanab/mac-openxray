@@ -36,7 +36,8 @@ struct alignas(16) ray_t
     vec_t fwd_dir;
 };
 
-ICF u32& uf(float& x) { return (u32&)x; }
+// Keep the ray tests in float. Reading MaxT through a u32 reference
+// let Clang reuse its initial negative sign after the plane update.
 ICF bool isect_fpu(const Fvector& min, const Fvector& max, const ray_t& ray, Fvector& coord)
 {
     Fvector MaxT;
@@ -48,42 +49,42 @@ ICF bool isect_fpu(const Fvector& min, const Fvector& max, const ray_t& ray, Fve
     {
         coord[0] = min[0];
         Inside = FALSE;
-        if (uf(ray.inv_dir[0]))
+        if (ray.inv_dir[0] != 0.f)
             MaxT[0] = (min[0] - ray.pos[0]) * ray.inv_dir[0]; // Calculate T distances to candidate planes
     }
     else if (ray.pos[0] > max[0])
     {
         coord[0] = max[0];
         Inside = FALSE;
-        if (uf(ray.inv_dir[0]))
+        if (ray.inv_dir[0] != 0.f)
             MaxT[0] = (max[0] - ray.pos[0]) * ray.inv_dir[0]; // Calculate T distances to candidate planes
     }
     if (ray.pos[1] < min[1])
     {
         coord[1] = min[1];
         Inside = FALSE;
-        if (uf(ray.inv_dir[1]))
+        if (ray.inv_dir[1] != 0.f)
             MaxT[1] = (min[1] - ray.pos[1]) * ray.inv_dir[1]; // Calculate T distances to candidate planes
     }
     else if (ray.pos[1] > max[1])
     {
         coord[1] = max[1];
         Inside = FALSE;
-        if (uf(ray.inv_dir[1]))
+        if (ray.inv_dir[1] != 0.f)
             MaxT[1] = (max[1] - ray.pos[1]) * ray.inv_dir[1]; // Calculate T distances to candidate planes
     }
     if (ray.pos[2] < min[2])
     {
         coord[2] = min[2];
         Inside = FALSE;
-        if (uf(ray.inv_dir[2]))
+        if (ray.inv_dir[2] != 0.f)
             MaxT[2] = (min[2] - ray.pos[2]) * ray.inv_dir[2]; // Calculate T distances to candidate planes
     }
     else if (ray.pos[2] > max[2])
     {
         coord[2] = max[2];
         Inside = FALSE;
-        if (uf(ray.inv_dir[2]))
+        if (ray.inv_dir[2] != 0.f)
             MaxT[2] = (max[2] - ray.pos[2]) * ray.inv_dir[2]; // Calculate T distances to candidate planes
     }
 
@@ -102,7 +103,7 @@ ICF bool isect_fpu(const Fvector& min, const Fvector& max, const ray_t& ray, Fve
         WhichPlane = 2;
 
     // Check final candidate actually inside box (if max < 0)
-    if (uf(MaxT[WhichPlane]) & 0x80000000)
+    if (MaxT[WhichPlane] < 0.f)
         return false;
 
     if (0 == WhichPlane)

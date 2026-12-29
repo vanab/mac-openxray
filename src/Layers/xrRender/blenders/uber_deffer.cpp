@@ -1,5 +1,9 @@
 #include "stdafx.h"
 #include "uber_deffer.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "Layers/xrRender/MacFace.h"
+#   include "MetalDriver.h"
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -209,6 +213,24 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         C.r_dx11Sampler("smp_rtlinear");
     }
 #elif defined(USE_OGL)
+#ifdef XR_PLATFORM_APPLE
+    if (MacFace::skin(fname) && xr_strcmp(_vspec, "model") == 0 && xr_strcmp(ps, "deffer_base_bump-hq") == 0)
+        xr_strcpy(ps, "deffer_face_bump");
+    if (bump && hq && xrmetal::requested() &&
+        xrmetal::tessellation(ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION)))
+    {
+        // Parenthesized variants share the original shader file but keep
+        // separate program keys. Classic heads predate R4 material tags.
+        if (C.TessMethod == CBlender_Compile::NO_TESS && xr_strcmp(ps, "deffer_face_bump") == 0)
+            xr_strcat(vs, "(XR_HEAD)");
+        else if (C.TessMethod == CBlender_Compile::TESS_PN)
+            xr_strcat(vs, "(XR_PN)");
+        else if (C.TessMethod == CBlender_Compile::TESS_HM)
+            xr_strcat(vs, "(XR_HM)");
+        else if (C.TessMethod == CBlender_Compile::TESS_PN_HM)
+            xr_strcat(vs, "(XR_PN_HM)");
+    }
+#endif
     C.r_Pass(vs, ps, FALSE);
     VERIFY(C.L_textures[0].size());
     if (bump)

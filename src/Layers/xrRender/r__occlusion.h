@@ -38,6 +38,7 @@ private:
     xr_vector<u32> fids; // free id's
 
     Lock render_lock{};
+    void recycle(u32& ID);
 public:
 #if defined(USE_DX11)
     typedef u64 occq_result;
@@ -53,6 +54,9 @@ public:
     void occq_destroy();
     u32 occq_begin(u32& ID); // returns 'order'
     void occq_end(u32& ID);
-    occq_result occq_get(u32& ID);
+    occq_result occq_get(u32& ID, bool waitForResult = true);
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    void occq_discard(u32& ID);
+#endif
 };
 } // namespace xray::render::RENDER_NAMESPACE

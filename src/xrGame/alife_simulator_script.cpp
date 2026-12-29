@@ -53,6 +53,9 @@ CSE_ALifeDynamicObject* alife_object(const CALifeSimulator* self, pcstr name)
 {
     VERIFY(self);
 
+#ifdef XR_PLATFORM_APPLE
+    return MacObjectNames::lookup(self->objects().objects(), name);
+#else
     for (CALifeObjectRegistry::OBJECT_REGISTRY::const_iterator it = self->objects().objects().begin();
          it != self->objects().objects().end(); ++it)
     {
@@ -62,6 +65,7 @@ CSE_ALifeDynamicObject* alife_object(const CALifeSimulator* self, pcstr name)
     }
 
     return nullptr;
+#endif
 }
 
 CSE_ALifeDynamicObject* alife_object(const CALifeSimulator* self, ALife::_OBJECT_ID id, bool no_assert)
@@ -452,8 +456,14 @@ void CALifeSimulator::script_register(lua_State* luaState)
             .def("valid_object_id", &valid_object_id)
             .def("level_id", &get_level_id)
             .def("level_name", &get_level_name)
-            .def("object",
-                (CSE_ALifeDynamicObject * (*)(const CALifeSimulator*, ALife::_OBJECT_ID))(alife_object))
+            .def("object", +[](const CALifeSimulator* self, s64 id)
+            {
+                // ShoC task_manager.script loads u32(-1) from saves and passes it here,
+                // 32-bit engine turned it into id 0 so the game kept working
+                if (id > ALife::_OBJECT_ID(-1))
+                    id = 0;
+                return alife_object(self, ALife::_OBJECT_ID(id));
+            })
             .def("object", (CSE_ALifeDynamicObject * (*)(const CALifeSimulator*, ALife::_OBJECT_ID, bool))(
                                alife_object))
             .def("object", (CSE_ALifeDynamicObject *(*) (const CALifeSimulator*, pcstr))(alife_object))

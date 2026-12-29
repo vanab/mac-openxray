@@ -1,4 +1,7 @@
 #include "StdAfx.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "xrEngine/MacBenchmark.h"
+#endif
 #include "Level.h"
 #include "Level_Bullet_Manager.h"
 #include "xrServer.h"
@@ -154,7 +157,12 @@ bool CLevel::net_start2()
             Msg("! Failed to start server.");
             return true;
         }
-        Server->SLS_Default();
+#ifdef XR_PLATFORM_APPLE
+        // Survey only the loaded level. Story spawns require a matching A-Life
+        // simulation and multiplayer spawns require an active multiplayer game.
+        if (!MacBenchmark::flight)
+#endif
+            Server->SLS_Default();
         map_data.m_name = Server->level_name(m_caServerOptions);
         if (!GEnv.isDedicatedServer)
             g_pGamePersistent->LoadTitle(nullptr, true, map_data.m_name);

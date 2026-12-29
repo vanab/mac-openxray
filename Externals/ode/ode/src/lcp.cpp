@@ -1095,7 +1095,7 @@ void dSolveLCPBasic (int n, dReal *A, dReal *x, dReal *b,
 //***************************************************************************
 // an optimized Dantzig LCP driver routine for the lo-hi LCP problem.
 
-void dSolveLCP (int n, dReal *A, dReal *x, dReal *b,
+bool dSolveLCP (int n, dReal *A, dReal *x, dReal *b,
 		dReal *w, int nub, dReal *lo, dReal *hi, int *findex)
 {
   dAASSERT (n>0 && A && x && b && w && lo && hi && nub >= 0 && nub <= n);
@@ -1109,7 +1109,7 @@ void dSolveLCP (int n, dReal *A, dReal *x, dReal *b,
     dSolveLDLT (A,w,b,n,nskip);
     memcpy (x,b,n*sizeof(dReal));
     dSetZero (w,n);
-    return;
+    return true;
   }
 
 # ifndef dNODEBUG
@@ -1358,6 +1358,8 @@ void dSolveLCP (int n, dReal *A, dReal *x, dReal *b,
 
  done:
   lcp.unpermute();
+  // The error exit above leaves the driving index inside the loop.
+  return i == n;
 }
 
 //***************************************************************************

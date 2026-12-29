@@ -732,9 +732,9 @@ void R_dsgraph_structure::build_subspace()
         }
     }
 
-    if (o.is_main_pass && (o.sector_id == IRender_Sector::INVALID_SECTOR_ID))
+    if (o.sector_id >= Sectors.size())
     {
-        if (g_pGameLevel)
+        if (o.is_main_pass && g_pGameLevel)
             g_pGameLevel->pHUD->Render_Last(context_id);
         return;
     }
@@ -839,8 +839,9 @@ void R_dsgraph_structure::build_subspace()
                 spatial->spatial_updatesector(sector_id);
             }
             const auto& data = spatial->GetSpatialData();
-            const auto& [type, sphere, sector_id] = std::tuple(data.type, data.sphere, data.sector_id);
-            if (sector_id == IRender_Sector::INVALID_SECTOR_ID)
+            const u32 type = data.type;
+            const IRender_Sector::sector_id_t sector_id = data.sector_id;
+            if (sector_id >= Sectors.size())
                 continue; // disassociated from S/P structure
             auto* sector = Sectors[sector_id];
 
@@ -925,10 +926,12 @@ void R_dsgraph_structure::build_subspace()
                     IGameObject* viewEntity = g_pGameLevel->CurrentViewEntity();
                     if (viewEntity == nullptr)
                         break;
+#ifndef XR_PLATFORM_APPLE
                     const auto& entity_pos = viewEntity->spatial_sector_point();
                     viewEntity->spatial_updatesector(detect_sector(entity_pos));
-                    const auto sector_id = viewEntity->GetSpatialData().sector_id;
-                    if (sector_id == IRender_Sector::INVALID_SECTOR_ID)
+#endif
+                    const IRender_Sector::sector_id_t sector_id = viewEntity->GetSpatialData().sector_id;
+                    if (sector_id >= Sectors.size())
                         break; // disassociated from S/P structure
                     CSector* sector = Sectors[sector_id];
                     if (PortalTraverser.i_marker != sector->r_marker)

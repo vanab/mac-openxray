@@ -131,7 +131,7 @@ void CUITalkDialogWnd::InitTalkDialogWnd()
 
 void CUITalkDialogWnd::Show()
 {
-    InventoryUtilities::SendInfoToActor("ui_talk_show");
+    InventoryUtilities::SendInfoToActor(ShadowOfChernobylMode ? "ui_talk" : "ui_talk_show");
     inherited::Show(true);
     inherited::Enable(true);
 
@@ -192,7 +192,7 @@ void CUITalkDialogWnd::SetOurName(pcstr name)
     if (!frameline)
         return;
     if (const auto title = frameline->GetTitleText())
-        title->SetText(name);
+        title->SetTextST(name);
 }
 
 void CUITalkDialogWnd::SetOthersName(pcstr name)
@@ -201,7 +201,7 @@ void CUITalkDialogWnd::SetOthersName(pcstr name)
     if (!frameline)
         return;
     if (const auto title = frameline->GetTitleText())
-        title->SetText(name);
+        title->SetTextST(name);
 }
 
 void CUITalkDialogWnd::AddQuestion(LPCSTR str, LPCSTR value, int number, bool b_finalizer)
@@ -474,7 +474,7 @@ CUIAnswerItem::CUIAnswerItem(CUIXml* xml_doc, LPCSTR path)
 
 void CUIAnswerItem::Init(LPCSTR text, LPCSTR name)
 {
-    m_name->SetText(name);
+    m_name->SetTextST(name);
     m_text->SetText(text);
     m_text->AdjustHeightToText();
     float new_h = _max(m_min_height, m_text->GetWndPos().y + m_text->GetHeight());

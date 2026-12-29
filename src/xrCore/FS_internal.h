@@ -3,6 +3,9 @@
 #pragma once
 
 #include "lzhuf.h"
+#ifdef XR_PLATFORM_APPLE
+#include "MacSavePath.h"
+#endif
 #if defined(XR_PLATFORM_WINDOWS)
 #include <io.h>
 #endif
@@ -31,8 +34,12 @@ public:
         R_ASSERT(name && name[0]);
         fName = name;
         VerifyPath(fName.c_str());
+#ifdef XR_PLATFORM_APPLE
+        pstr conv_fn = xr_strdup(MacSavePath::disk(name).c_str());
+#else
         pstr conv_fn = xr_strdup(name);
         convert_path_separators(conv_fn);
+#endif
         if (exclusive)
         {
             const int handle = _sopen(conv_fn, _O_WRONLY | _O_TRUNC | _O_CREAT | _O_BINARY, SH_DENYWR);

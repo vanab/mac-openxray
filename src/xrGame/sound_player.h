@@ -54,13 +54,18 @@ public:
 
     struct CSoundCollection : public CRandom32
     {
-        xr_vector<ref_sound*> m_sounds;
+#ifdef XR_PLATFORM_APPLE
+        using Entry = shared_str;
+#else
+        using Entry = ref_sound*;
+#endif
+        xr_vector<Entry> m_sounds;
         u32 m_last_sound_id;
 
         CSoundCollection(const CSoundCollectionParams& params);
         ~CSoundCollection();
         IC ref_sound* add(ESoundTypes type, LPCSTR name) const;
-        const ref_sound& random(u32 id);
+        const Entry& random(u32 id);
     };
 
     struct CSoundSingle : public CSoundParams

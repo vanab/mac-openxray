@@ -1,5 +1,8 @@
 #include "stdafx.h"
 #include "light.h"
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+#   include "du_sphere_part.h"
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -322,6 +325,29 @@ void light::xform_calc()
 Fvector cmNorm[6] = { { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f }, { 0.f, 0.f, -1.f }, { 0.f, 0.f, 1.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f } };
 Fvector cmDir [6] = { { 1.f, 0.f, 0.f }, {-1.f, 0.f, 0.f }, { 0.f, 1.f,  0.f }, { 0.f,-1.f, 0.f }, { 0.f, 0.f, 1.f }, { 0.f, 0.f,-1.f } };
 
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+// A point light is split into six independent shadow maps. Cull only if the
+// entire volume used by draw_volume, including its apex, misses one plane.
+static bool macFaceOutsideView(const CFrustum& view, const Fmatrix& face)
+{
+    for (size_t i = 0; i < view.p_count; ++i)
+    {
+        const auto& plane = view.planes[i];
+        const float distance = plane.classify(face.c);
+        constexpr float margin = 0.01f;
+        if (distance <= margin)
+            continue;
+        Fvector n;
+        n.set(plane.n.dotproduct(face.i), plane.n.dotproduct(face.j), plane.n.dotproduct(face.k));
+        const auto* vertices = du_sphere_part_vertices;
+        if (std::all_of(vertices, vertices + DU_SPHERE_PART_NUMVERTEX,
+                [&](const Fvector& v) { return distance + n.dotproduct(v) > margin; }))
+            return true;
+    }
+    return false;
+}
+#endif
+
 void light::Export(light_Package& package)
 {
     if (flags.bShadow)
@@ -347,7 +373,7 @@ void light::Export(light_Package& package)
                 L->set_range(range);
                 L->set_virtual_size(virtual_size);
                 L->set_color(color);
-                L->spatial.sector_id = spatial.sector_id; //. dangerous?
+                L->spatial.sector_id = static_cast<IRender_Sector::sector_id_t>(spatial.sector_id);
                 L->s_spot = s_spot;
                 L->s_point = s_point;
 
@@ -375,6 +401,15 @@ void light::Export(light_Package& package)
                 L->set_volumetric_intensity(m_volumetric_intensity);
                 L->set_volumetric_distance(m_volumetric_distance);
 
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+                // Indirect and volumetric light can contribute beyond this mesh.
+                if (!flags.bVolumetric && !ps_r2_ls_flags.test(R2FLAG_GI))
+                {
+                    L->xform_calc();
+                    if (macFaceOutsideView(RImplementation.ViewBase, L->m_xform))
+                        continue;
+                }
+#endif
                 package.v_shadowed.push_back(L);
             }
         }

@@ -23,7 +23,7 @@ void ConvertVertexDeclaration(const xr_vector<VertexElement>& declIn, xr_vector<
 
 #ifdef USE_OGL
 void SetGLVertexPointer(SDeclaration* decl, u32 baseOffset = 0);
-#   ifdef XR_PLATFORM_WEB
+#   if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
 GLuint GetVertexArray(SDeclaration* decl, u32 baseVertex);
 bool IsStreamVertexBuffer(GLuint buffer);
 void ForgetVertexArrays(GLuint buffer);

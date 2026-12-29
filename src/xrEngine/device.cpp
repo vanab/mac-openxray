@@ -1,4 +1,8 @@
 #include "stdafx.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "xrEngine/MacBenchmark.h"
+#   include "xrEngine/MacFramePacer.h"
+#endif
 
 #include "Render.h"
 
@@ -10,6 +14,10 @@
 
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "Environment.h"
+#   include "CameraManager.h"
+#endif
 
 #include "xrScriptEngine/script_space.hpp"
 
@@ -30,6 +38,9 @@ bool g_bLoaded = false;
 ref_light precache_light = 0;
 
 using namespace xray;
+#ifdef XR_PLATFORM_APPLE
+#   include "MacFlight.inl"
+#endif
 
 bool CRenderDevice::RenderBegin()
 {
@@ -203,6 +214,43 @@ void CRenderDevice::OnCameraUpdated()
         mView.build_camera_dir(vCameraPosition, vCameraDirection, vCameraTop);
     }
 
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::enabled && !MacBenchmark::flight && !dwPrecacheFrame && !load_screen_renderer.IsActive() &&
+        g_pGameLevel && g_pGameLevel->bReady)
+    {
+        static const auto center = vCameraPosition;
+        static const double t0 = MacBenchmark::clockMS();
+        const float elapsed = float((MacBenchmark::clockMS() - t0) / 1000.);
+        auto& env = g_pGamePersistent->Environment();
+        auto& sky = env.CurrentEnv;
+        static bool report = false;
+        if (!report)
+        {
+            report = true;
+            Msg("* Mac sky %s time %.2f shafts %.4f sun [%.3f %.3f %.3f] color [%.3f %.3f %.3f] far %.1f fog %.1f camera [%.1f %.1f %.1f]",
+                env.CurrentWeatherName.c_str(), env.GetGameTime()/3600.f, sky.m_fSunShaftsIntensity, sky.sun_dir.x, sky.sun_dir.y,
+                sky.sun_dir.z, sky.sun_color.x, sky.sun_color.y, sky.sun_color.z, sky.far_plane, sky.fog_distance, center.x, center.y, center.z);
+        }
+        // A full turn takes twelve seconds. The alternative path follows the
+        // actual sun for this save, without overriding the weather or lighting.
+        const float phase = (elapsed - MacBenchmark::warmupSeconds) * (PI_MUL_2 / 12.f);
+        const float angle = MacBenchmark::sun ?
+            atan2f(-sky.sun_dir.x, -sky.sun_dir.z) + .25f * _sin(phase) : phase;
+        vCameraPosition.set(center);
+        vCameraPosition.y += MacBenchmark::sun ? 4.f : 8.f;
+        vCameraDirection.set(_sin(angle), MacBenchmark::sun ? 0.f : -.24f, _cos(angle));
+        vCameraDirection.normalize();
+        vCameraRight.set(_cos(angle), 0, -_sin(angle));
+        vCameraTop.crossproduct(vCameraDirection, vCameraRight);
+        mView.build_camera_dir(vCameraPosition, vCameraDirection, vCameraTop);
+        static int captured = 0;
+        if (MacBenchmark::capture && int(elapsed / 3.f) > captured)
+        {
+            ++captured;
+            GEnv.Render->Screenshot();
+        }
+    }
+#endif
     // Matrices
     mInvView.invert(mView);
     mFullTransform.mul(mProject, mView);
@@ -215,6 +263,10 @@ void CRenderDevice::OnCameraUpdated()
 
 static void UpdateViewports()
 {
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::hidden)
+        return;
+#endif
     // Update and Render additional Platform Windows
     if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
     {
@@ -265,8 +317,18 @@ void CRenderDevice::ProcessFrame()
     if (!BeforeFrame())
         return;
 
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::hidden)
+        MacBenchmark::verifyWindow(m_sdlWnd);
+    MacFramePacer::presented = false;
+    const double macStart = MacBenchmark::enabled ? MacBenchmark::clockMS() : 0;
+#endif
     const u64 frameStartTime = TimerGlobal.GetElapsed_ms();
 
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::flight && MacBenchmark::enabled && g_pGameLevel && g_pGameLevel->bReady)
+        MacFlight::session().prepare(*this, macStart);
+#endif
     FrameMove();
 
     OnCameraUpdated();
@@ -280,10 +342,26 @@ void CRenderDevice::ProcessFrame()
         seqFrameMT.Process();
     });
 
+#ifdef XR_PLATFORM_APPLE
+    const double macDraw = MacBenchmark::enabled ? MacBenchmark::clockMS() : 0;
+#endif
     DoRender();
 
     TaskScheduler->Wait(processSeqParallel);
 
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::enabled && b_is_Active && g_pGameLevel && g_pGameLevel->bReady && !dwPrecacheFrame &&
+        !load_screen_renderer.IsActive() && (MacBenchmark::flight ?
+            MacFlight::session().finish(macStart, macDraw, MacBenchmark::clockMS()) :
+            MacBenchmark::record(macStart, macDraw, MacBenchmark::clockMS())))
+    {
+        const Uint32 flags = SDL_GetWindowFlags(m_sdlWnd);
+        Msg(MacBenchmark::hidden ? "* Mac benchmark finished. %ux%u offscreen, hidden %d, focus %d, grabbed %d" :
+            "* Mac show finished. %ux%u, hidden %d, focus %d, grabbed %d",
+            dwWidth, dwHeight, !!(flags & SDL_WINDOW_HIDDEN), !!(flags & SDL_WINDOW_INPUT_FOCUS), SDL_GetWindowGrab(m_sdlWnd));
+        Console->Execute("quit");
+    }
+#endif
     const u64 frameEndTime = TimerGlobal.GetElapsed_ms();
     const u64 frameTime = frameEndTime - frameStartTime;
 
@@ -295,6 +373,10 @@ void CRenderDevice::ProcessFrame()
     else if (Paused() || g_pGameLevel == nullptr)
         updateDelta = 1000 / ps_fps_limit_in_menu;
 
+#ifdef XR_PLATFORM_APPLE
+    if (MacFramePacer::presented)
+        return;
+#endif
     if (frameTime < updateDelta)
         Sleep(updateDelta - frameTime);
 
@@ -306,6 +388,10 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
 {
     ZoneScoped;
 
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::hidden)
+        return;
+#endif
     switch (event.type)
     {
     case SDL_DISPLAYEVENT:
@@ -417,6 +503,13 @@ void CRenderDevice::Run()
 
     SDL_HideWindow(m_sdlWnd); // workaround for SDL bug
     UpdateWindowProps();
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::hidden)
+    {
+        b_is_Active = true;
+        return;
+    }
+#endif
     SDL_ShowWindow(m_sdlWnd);
     SDL_RaiseWindow(m_sdlWnd);
 }
@@ -550,6 +643,10 @@ bool CRenderDevice::Paused() { return g_pauseMngr().Paused(); }
 void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
 {
     ZoneScoped;
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::hidden)
+        return;
+#endif
 
     if (editor().GetState() == editor::ide::visible_state::full)
     {

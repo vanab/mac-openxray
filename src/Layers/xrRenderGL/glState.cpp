@@ -39,7 +39,7 @@ glState* glState::Create()
     return xr_new<glState>();
 }
 
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
 namespace
 {
 GLuint boundSamplers[CTexture::mtMaxCombinedShaderTextures]{};
@@ -54,7 +54,7 @@ void glState::Apply()
     {
         if (m_samplerArray[stage])
         {
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
             if (boundSamplers[stage] != m_samplerArray[stage])
             {
                 boundSamplers[stage] = m_samplerArray[stage];
@@ -91,7 +91,7 @@ void glState::Apply()
         m_pDepthStencilState.StencilDepthFailOp
     );
 
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
     RCache.set_DepthWrite(m_pDepthStencilState.DepthWriteMask ? TRUE : FALSE);
     RCache.set_Blend(m_pBlendState.BlendEnable, m_pBlendState.SrcBlend, m_pBlendState.DestBlend,
         m_pBlendState.SrcBlendAlpha, m_pBlendState.DestBlendAlpha, m_pBlendState.BlendOp,
@@ -121,6 +121,12 @@ void glState::Apply()
 
 void glState::Release()
 {
+#ifdef XR_PLATFORM_APPLE
+    // Deleted sampler names may be reused by a different GL object.
+    for (size_t stage = 0; stage < CTexture::mtMaxCombinedShaderTextures; ++stage)
+        if (m_samplerArray[stage] == boundSamplers[stage])
+            boundSamplers[stage] = 0;
+#endif
     // Delete any generated samplers in the array
     CHK_GL(glDeleteSamplers(CTexture::mtMaxCombinedShaderTextures, m_samplerArray));
 

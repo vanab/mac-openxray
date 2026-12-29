@@ -16,6 +16,9 @@
 #include "script_profiler.hpp"
 #include "script_thread.hpp"
 #include "BindingsDumper.hpp"
+#ifdef XR_PLATFORM_APPLE
+#include "CSScripts.h"
+#endif
 #ifdef USE_DEBUGGER
 #include "script_debugger.hpp"
 #endif
@@ -314,6 +317,24 @@ bool CScriptEngine::load_buffer(
 lua_State* L, LPCSTR caBuffer, size_t tSize, LPCSTR caScriptName, LPCSTR caNameSpaceName)
 {
     int l_iErrorCode;
+#ifdef XR_PLATFORM_APPLE
+    std::string optimized;
+    if (caNameSpaceName && std::strstr(Core.Params, "-cs ") &&
+        CSScripts::prepare(optimized, caNameSpaceName, caBuffer, tSize))
+    {
+        // Not every Lua state loads the game's AI exports.
+        lua_pushstring(L, xr_strcmp(caNameSpaceName, "sim_board") == 0 ? "xr_cs_sort_front" : "xr_cs_assign");
+        lua_rawget(L, LUA_GLOBALSINDEX);
+        const bool available = lua_iscfunction(L, -1);
+        lua_pop(L, 1);
+        if (available)
+        {
+            caBuffer = optimized.data();
+            tSize = optimized.size();
+            Msg("* Mac Clear Sky simulation: %s", caNameSpaceName);
+        }
+    }
+#endif
     if (caNameSpaceName && xr_strcmp(GlobalNamespace, caNameSpaceName))
     {
         string512 insert, a, b;

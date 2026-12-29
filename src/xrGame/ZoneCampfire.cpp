@@ -3,6 +3,9 @@
 #include "ParticlesObject.h"
 #include "GamePersistent.h"
 #include "xrEngine/LightAnimLibrary.h"
+#ifdef XR_PLATFORM_APPLE
+#include "xrEngine/defines.h"
+#endif
 /*
 CZoneCampfire* g_zone = NULL;
 void turn_zone()
@@ -44,6 +47,14 @@ void CZoneCampfire::GoEnabledState()
     m_pEnablingParticles = CParticlesObject::Create(str, FALSE);
     m_pEnablingParticles->UpdateParent(XFORM(), zero_vel);
     m_pEnablingParticles->Play(false);
+#ifdef XR_PLATFORM_APPLE
+    // CS reloads the camp in the unlit state and the first occupant
+    // reignites it. The startup effect only produces smoke at first.
+    // Seed the flame as soon as the camp script requests ignition. Keep
+    // the normal warm-up of the light, and leave inactive camps alone.
+    if (ClearSkyMode && m_turned_on && m_turn_time && !m_pIdleParticles && !xr_strcmp(cNameSect(), "campfire"))
+        inherited::PlayIdleParticles(false);
+#endif
 }
 
 void CZoneCampfire::GoDisabledState()

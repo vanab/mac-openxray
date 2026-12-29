@@ -46,7 +46,16 @@ struct tracy_raii
 int entry_point(pcstr commandLine)
 {
     tracy_raii raii;
-    auto* game = strstr(commandLine, "-nogame") ? nullptr : &xrGame;
+#ifdef XRAY_MACOS_PROBE
+    if (strstr(commandLine, "-mac_probe"))
+    {
+        extern int RunMacProbe(pcstr);
+        return RunMacProbe(commandLine);
+    }
+#endif
+    // Do not interpret the separate -nogameintro switch as -nogame.
+    pcstr noGame = strstr(commandLine, "-nogame");
+    auto* game = noGame && (noGame[7] == ' ' || noGame[7] == '\0') ? nullptr : &xrGame;
 
     CApplication app{ commandLine, game, s_render_modules };
 

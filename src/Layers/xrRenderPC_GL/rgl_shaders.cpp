@@ -231,6 +231,16 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     options.add("#version 300 es");
 #else
     options.add("#version 410");
+#ifdef XR_PLATFORM_APPLE
+    options.add("XR_MAC_TREE_INSTANCES", "1");
+    if (std::strncmp(name, "deffer_detail_", 14) == 0)
+    {
+        string16 capacity;
+        xr_sprintf(capacity, "%u", CDetailManager::macBatchCapacity());
+        options.add("XR_MAC_DETAIL_BATCH", capacity);
+        sh_name.append(capacity);
+    }
+#endif
     options.add("#extension GL_ARB_separate_shader_objects : enable");
 #endif
 
@@ -379,6 +389,29 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         const bool dof = RImplementation.o.advancedpp && ps_r2_ls_flags.test(R2FLAG_DOF);
         appendShaderOption(dof, "USE_DOF", "1");
     }
+
+#ifdef XR_PLATFORM_APPLE
+    if (std::strncmp(name, "deffer_tree_", 12) == 0)
+    {
+        options.add("XR_MAC_LIT_TREES", "1");
+        sh_name.append("lit1");
+    }
+    if (o.mac_ssao_taps && std::strcmp(name, "combine_1_nomsaa") == 0)
+    {
+        options.add("XR_MAC_SSAO_TAPS", "1");
+        sh_name.append("ao2");
+    }
+    if (std::strncmp(name, "combine_2_", 10) == 0)
+    {
+        options.add("XR_MAC_NEUTRAL_POST", "1");
+        sh_name.append("post1");
+    }
+    if (std::strncmp(name, "accum_volumetric_sun", 20) == 0)
+    {
+        options.add("XR_MAC_SUN_RAYS", "1");
+        sh_name.append("rays2");
+    }
+#endif
 
     // Sun shafts
     if (RImplementation.o.advancedpp && ps_r_sun_shafts)

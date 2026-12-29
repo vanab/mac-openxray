@@ -130,7 +130,15 @@ private:
         }
 
         if (nodes)
+        {
+#ifdef XR_PLATFORM_APPLE
+            // Non-POD nodes were copy-assigned, including any nested vectors.
+            if constexpr (!std::is_pod<T>::value)
+                for (value_type* cur = nodes; cur != nodes + limit; ++cur)
+                    cur->~value_type();
+#endif
             allocator::deallocate(nodes, limit);
+        }
 
         nodes = newNodes;
         limit = newLimit;

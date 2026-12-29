@@ -129,9 +129,10 @@ void SpatialBase::spatial_updatesector_internal(IRender_Sector::sector_id_t sect
 {
     ZoneScoped;
     last_sector_point = spatial_sector_point();
-    spatial.type &= ~STYPEFLAG_INVALIDSECTOR;
     if (sector_id != IRender_Sector::INVALID_SECTOR_ID)
         spatial.sector_id = sector_id;
+    // Publish the refreshed sector before clearing the invalid bit.
+    spatial.type &= ~STYPEFLAG_INVALIDSECTOR;
 }
 
 //////////////////////////////////////////////////////////////////////////

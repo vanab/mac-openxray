@@ -1,4 +1,10 @@
 add_library(xrRender_GL)
+if (APPLE)
+    set(XRAY_SDK "${XRAY_SOURCE_DIR}/sdk")
+    add_subdirectory("${XRAY_METAL_DIR}" "${CMAKE_BINARY_DIR}/xrMetal")
+    target_include_directories(xrRender_GL PRIVATE "${XRAY_METAL_DIR}")
+    target_link_libraries(xrRender_GL PRIVATE xrMetal)
+endif()
 
 target_sources(xrRender_GL PRIVATE
     gl_rendertarget_accum_direct.cpp

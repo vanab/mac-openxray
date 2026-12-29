@@ -32,7 +32,11 @@ layout(location = TEXCOORD1)		in float4	v_model_ind		; // (x=m-index0, y=m-index
 
 
 layout(location = TEXCOORD0)		out float2	v2p_model_tc0		; // TEXCOORD0;		// base
+#ifdef XR_METAL
+layout(location = COLOR0) out float4 v2p_model_c0;
+#else
 layout(location = COLOR0)		out float3	v2p_model_c0		; // COLOR0;		// color
+#endif
 
 v2p _main ( v_model v );
 
@@ -85,6 +89,10 @@ void main()
 #endif
 
 	v2p_model_tc0	= O.tc0;
+#ifdef XR_METAL
+	v2p_model_c0 = O.c0.xyzz;
+#else
 	v2p_model_c0	= O.c0;
+#endif
 	gl_Position	= O.hpos;
 }

@@ -261,9 +261,14 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         struct passwd *pw = getpwuid(uid);
         if (pw)
         {
+#ifdef XR_PLATFORM_APPLE
+            // Save names pass through legacy code pages. Prefer the short account name.
+            SDL_strlcpy(UserName, pw->pw_name, sizeof(UserName));
+#else
             strncpy(UserName, pw->pw_gecos, sizeof(UserName) - 1);
             if (UserName[0] == '\0')
                 strncpy(UserName, pw->pw_name, sizeof(UserName) - 1);
+#endif
         }
         else
             Msg("! Failed to get user name");
@@ -411,9 +416,5 @@ void SDLLogOutput(void* /*userdata*/, int category, SDL_LogPriority priority, co
     }
 
     static constexpr pcstr format = "%c [sdl][%s][%s]: %s";
-    const size_t size = sizeof(mark) + sizeof(from) + sizeof(type) + sizeof(format) + sizeof(message);
-    pstr buf = (pstr)xr_alloca(size);
-
-    xr_sprintf(buf, size, format, mark, from, type, message);
-    Log(buf);
+    Msg(format, mark, from, type, message);
 }

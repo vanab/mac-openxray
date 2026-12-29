@@ -97,6 +97,16 @@ uniform float ssao_kernel_size;
 Texture2D	jitter0;
 //sampler		smp_jitter;
 Texture2D	jitterMipped;
+#ifdef XR_MAC_SSAO_TAPS
+#ifdef XR_METAL
+layout(std430, set = 1, binding = 0) readonly buffer XRAoOffsets
+{
+    vec2 xrAoOffsets[64 * 64 * 24];
+};
+#else
+Texture2D macAoTaps;
+#endif
+#endif
 
 
 float3 uv_to_eye(float2 uv, float eye_z)
@@ -153,6 +163,44 @@ float	calc_ssao( float3 P, float3 N, float2 tc, float2 tcJ, uint iSample)
 //	tc1 *= 2;
 //	tc1 *= 4;
 	tc1.xz += tc1.y;
+#ifdef XR_MAC_SSAO_TAPS
+    // The source attenuates occlusion to zero within 0.8 m of the camera.
+    if (dot(P, P) <= 0.64)
+        return 1.0;
+    // Both layouts use the same repeating jitter cell and 24 full-size depth reads.
+    int2 cell = int2(fract(tc1.xz) * 64.0) & int2(63);
+#ifdef XR_METAL
+    // Leave the texture units free for depth while reading contiguous XY offsets.
+    int base = (cell.y * 64 + cell.x) * 24;
+#else
+    int2 tile = cell * int2(12, 1);
+#endif
+    for (int i = 0; i < 24; ++i)
+    {
+#ifdef XR_METAL
+        float2 tap = tc + xrAoOffsets[base + i] * scale;
+#else
+        float4 offsets = texelFetch(macAoTaps, tile + int2(i / 2, 0), 0);
+        float2 tap = tc + (i % 2 == 0 ? offsets.xy : offsets.zw) * scale;
+#endif
+        float z = textureLod(s_half_depth, tap, 0.0).x;
+        float2 pos = pos2d.xy + (tap - tc) * pos_decompression_params2.xy;
+        float2 ray = pos * pos_decompression_params.zw - pos_decompression_params.xy;
+        float3 direct = float3(z * ray, z) - P;
+        float d2 = dot(direct, direct);
+        float invDist = inversesqrt(max(d2, 1e-24));
+#ifdef XR_METAL
+        float dist = d2 * invDist;
+#else
+        float dist = sqrt(d2);
+#endif
+        float infl = saturate(dot(direct, N) * invDist);
+        float weight = (infl + 0.01) * saturate(1.0 - dist * 0.5);
+        occ += weight * lerp(1.0, saturate(dist), infl);
+        num_dir += weight;
+    }
+    occ = num_dir > 0.0 ? occ / num_dir : 0.0;
+#else
 	float2	SmallTap = tex2D( jitter0, tc1.xz ).rg;
 //	float2	Mirror = jitter0.Sample( smp_jitter, tc1.xz );
 //	float2	Mirror = jitterMipped.Sample( smp_base, tc1.xz );
@@ -223,6 +271,7 @@ for (int rad=0; rad < RINGS; rad++)
 	}
 }
 	occ /= num_dir;
+#endif
 /**/
 
 //	occ = lerp(1, occ, saturate(point_depth/1.5));

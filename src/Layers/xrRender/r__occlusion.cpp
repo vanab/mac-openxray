@@ -87,7 +87,7 @@ void R_occlusion::occq_end(u32& ID)
 
     CHK_DX(EndQuery(used[ID].Q));
 }
-R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
+R_occlusion::occq_result R_occlusion::occq_get(u32& ID, [[maybe_unused]] bool waitForResult)
 {
     if (!enabled || ID == iInvalidHandle)
         return 0xffffffff;
@@ -95,11 +95,19 @@ R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
     ScopeLock lock{ &render_lock };
 
     occq_result fragments = 0;
-    HRESULT hr;
+    [[maybe_unused]] HRESULT hr;
     CTimer T;
     T.Start();
     RImplementation.BasicStats.Wait.Begin();
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    // A same-frame GL_QUERY_RESULT would drain the GPU queue. Only visibility
+    // tests can discard a late result. The pixel calculator needs exact counts.
+    GLuint ready = GL_TRUE;
+    if (!waitForResult)
+        CHK_GL(glGetQueryObjectuiv(used[ID].Q, GL_QUERY_RESULT_AVAILABLE, &ready));
+    if (!ready || GetData(used[ID].Q, &fragments, sizeof(fragments)) == S_FALSE)
+        fragments = (occq_result)-1;
+#elif defined(XR_PLATFORM_WEB)
     if ((hr = GetData(used[ID].Q, &fragments, sizeof(fragments))) == S_FALSE)
         fragments = (occq_result)-1;
 #else
@@ -120,6 +128,24 @@ R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
     if (0 == fragments)
         RImplementation.BasicStats.OcclusionCulled++;
 
+    recycle(ID);
+    return fragments;
+}
+
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+void R_occlusion::occq_discard(u32& ID)
+{
+    // A light can move or disappear between issuing and consuming its
+    // shadow test. This path can run on a worker and must not call GL.
+    ScopeLock lock{ &render_lock };
+    if (enabled && ID < used.size() && used[ID].Q)
+        recycle(ID);
+    ID = iInvalidHandle;
+}
+#endif
+
+void R_occlusion::recycle(u32& ID)
+{
     // insert into pool (sorting in decreasing order)
     Query& Q = used[ID];
     if (pool.empty())
@@ -136,6 +162,5 @@ R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
     used[ID].Q = 0;
     fids.emplace_back(ID);
     ID = 0;
-    return fragments;
 }
 } // namespace xray::render::RENDER_NAMESPACE

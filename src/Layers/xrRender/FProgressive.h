@@ -18,6 +18,17 @@ protected:
     u32 last_lod;
 
 public:
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    const FSlideWindow& macRange(float lod, bool shadow)
+    {
+        const bool fast = shadow && m_fast;
+        const auto& range = fast ? *xSWI : nSWI;
+        const u32 id = iFloor((1.f - lod) * float(range.count - 1) + 0.5f);
+        if (!fast)
+            last_lod = id;
+        return range.sw[id];
+    }
+#endif
     FProgressive();
     virtual ~FProgressive();
     virtual void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], -1 = Ignored

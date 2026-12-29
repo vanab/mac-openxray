@@ -25,12 +25,14 @@
 #   include "Debug/dxerr.h"
 #endif
 
-#if defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_APPLE) || defined(XR_PLATFORM_BSD)
+// PT_TRACE_ME makes a normal Mac launch stop on signals until its parent
+// acts as a debugger. A GUI launcher is not a debugger.
+#if !defined(XR_PLATFORM_APPLE) && (defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_BSD))
 #   if __has_include(<sys/ptrace.h>)
 #       include <sys/ptrace.h>
 #       define PTRACE_AVAILABLE
 
-#       if defined(XR_PLATFORM_APPLE) || defined(XR_PLATFORM_BSD)
+#       if defined(XR_PLATFORM_BSD)
 #           define PTRACE_TRACEME PT_TRACE_ME
 #           define PTRACE_DETACH PT_DETACH
 #       endif

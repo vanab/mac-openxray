@@ -56,6 +56,10 @@ public:
     u32 CurrentBackBuffer{};
 
     GLuint pFB{};
+#ifdef XR_PLATFORM_APPLE
+    GLuint offscreenFrame{}, offscreenColor{};
+    int offscreenWidth{}, offscreenHeight{};
+#endif
 
     SDL_Window* m_window{};
 

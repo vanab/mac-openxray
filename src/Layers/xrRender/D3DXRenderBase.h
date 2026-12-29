@@ -83,7 +83,7 @@ public:
                 break;
         }
         contexts_used.set(id, true);
-        contexts_pool[id].reset();
+        contexts_pool[id].reset(true);
         contexts_pool[id].context_id = id;
         contexts_pool[id].cmd_list.context_id = alloc_cmd_list ? id : CHW::IMM_CTX_ID;
         return id;
@@ -118,11 +118,11 @@ public:
         return ctx;
     }
 
-    ICF void cleanup_contexts()
+    ICF void cleanup_contexts(bool keepPassStorage = false)
     {
         for (int id = 0; id < R__NUM_CONTEXTS; ++id)
         {
-            contexts_pool[id].reset();
+            contexts_pool[id].reset(keepPassStorage);
         }
         contexts_used.reset();
     }

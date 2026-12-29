@@ -16,6 +16,9 @@
 
 #if defined(XR_PLATFORM_POSIX)
 #include <stdint.h>
+#ifdef XR_PLATFORM_APPLE
+#include <cstring>
+#endif
 #define _A_HIDDEN      0x02
 #define _A_SUBDIR 0x00000010
 
@@ -231,6 +234,25 @@ public:
     void w_close(IWriter*& S);
     // For registered files only
     const file* GetFileDesc(pcstr path);
+
+#ifdef XR_PLATFORM_APPLE
+    // Borrow suffixes from the registered files. The visitor must not modify
+    // the file index or retain these pointers across a rescan.
+    template <typename Visit>
+    void for_each_suffix(pcstr prefix, Visit visit)
+    {
+        check_pathes();
+        const auto length = xr_strlen(prefix);
+        file key{};
+        key.name = prefix;
+        for (auto it = m_files.lower_bound(key); it != m_files.end(); ++it)
+        {
+            if (std::strncmp(it->name, prefix, length) != 0)
+                break;
+            visit(it->name + length);
+        }
+    }
+#endif
 
     FileStatus exist(pcstr N, FSType fsType = FSType::Virtual);
     FileStatus exist(pcstr path, pcstr name, FSType fsType = FSType::Virtual);

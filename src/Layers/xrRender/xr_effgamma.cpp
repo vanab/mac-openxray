@@ -82,6 +82,10 @@ void CGammaControl::Update() const
             return;
     }
 #endif
+#ifdef XR_PLATFORM_APPLE
+    if (SDL_GetWindowFlags(Device.m_sdlWnd) & SDL_WINDOW_HIDDEN)
+        return;
+#endif
     u16 red[256], green[256], blue[256];
     GenLUT(red, green, blue, 256);
     SDL_SetWindowGammaRamp(Device.m_sdlWnd, red, green, blue);

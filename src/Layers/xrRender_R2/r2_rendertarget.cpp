@@ -362,16 +362,22 @@ CRenderTarget::CRenderTarget()
                 surf_format = D3DFMT_R5G6B5;
         }
 
-        // We only need to create rt_smap_surf on DX9, on DX10+ it's always a NULL render target
-        // TODO: OGL: Don't create a color buffer for the shadow map.
-#if defined(USE_OGL)
+        // Hardware PCF reads depth only. On Apple avoid both the unused
+        // RGBA8 surface and loading a packed stencil plane for every cascade.
+        D3DFORMAT atlas_format = depth_format;
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        if (options.HW_smap && !options.Tshadows)
+            atlas_format = D3DFMT_D32F_LOCKABLE;
+        else
+            rt_smap_surf.create(r2_RT_smap_surf, smapsize, smapsize, surf_format);
+#elif defined(USE_OGL)
         rt_smap_surf.create(r2_RT_smap_surf, smapsize, smapsize, surf_format);
 #endif
 
         // Create D3DFMT_D24X8 depth-stencil surface if HW smap is not supported,
         // otherwise - create texture with specified HW_smap_FORMAT
         const auto num_slices = RImplementation.o.support_rt_arrays ? R__NUM_SUN_CASCADES : 1;
-        rt_smap_depth.create(r2_RT_smap_depth, smapsize, smapsize, depth_format, 1, num_slices, flags);
+        rt_smap_depth.create(r2_RT_smap_depth, smapsize, smapsize, atlas_format, 1, num_slices, flags);
         rt_smap_rain.create(r2_RT_smap_rain, options.rain_smapsize, options.rain_smapsize, depth_format);
         if (options.minmax_sm)
         {
@@ -656,7 +662,11 @@ CRenderTarget::CRenderTarget()
         CBlender_combine b_combine;
         s_combine.create(&b_combine, "r2" DELIMITER "combine");
         s_combine_volumetric.create("combine_volumetric");
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        s_combine_dbg_0.create("effects" DELIMITER "screen_set", rt_smap_surf ? r2_RT_smap_surf : r2_RT_smap_depth);
+#else
         s_combine_dbg_0.create("effects" DELIMITER "screen_set", r2_RT_smap_surf);
+#endif
         s_combine_dbg_1.create("effects" DELIMITER "screen_set", r2_RT_luminance_t8);
         s_combine_dbg_Accumulator.create("effects" DELIMITER "screen_set", r2_RT_accum);
         g_combine_VP.create(dwDecl, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
@@ -730,6 +740,13 @@ CRenderTarget::~CRenderTarget()
 
     t_noise_mipped->surface_set(GL_TEXTURE_2D, 0);
     glDeleteTextures(1, &t_noise_surf_mipped);
+#ifdef XR_PLATFORM_APPLE
+    if (t_mac_ao_surf)
+    {
+        t_mac_ao->surface_set(GL_TEXTURE_2D, 0);
+        glDeleteTextures(1, &t_mac_ao_surf);
+    }
+#endif
 #else
 #   error No graphics API selected or enabled!
 #endif

@@ -22,6 +22,9 @@ CALifeObjectRegistry::~CALifeObjectRegistry()
 
     for (I = B; I != E; ++I)
         xr_delete((*I).second);
+#ifdef XR_PLATFORM_APPLE
+    MacObjectNames::changed();
+#endif
 }
 
 void CALifeObjectRegistry::save(IWriter& memory_stream, CSE_ALifeDynamicObject* object, u32& object_count)
@@ -132,6 +135,9 @@ void CALifeObjectRegistry::load(IReader& file_stream)
     R_ASSERT2(file_stream.find_chunk(OBJECT_CHUNK_DATA), "Can't find chunk OBJECT_CHUNK_DATA!");
 
     m_objects.clear();
+#ifdef XR_PLATFORM_APPLE
+    MacObjectNames::changed();
+#endif
 
     u32 count = file_stream.r_u32();
     CSE_ALifeDynamicObject** objects = (CSE_ALifeDynamicObject**)xr_alloca(count * sizeof(CSE_ALifeDynamicObject*));

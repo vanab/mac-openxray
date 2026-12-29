@@ -9,6 +9,10 @@ static class cl_sampler : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
+#ifdef XR_PLATFORM_APPLE
+        if (!g_macUniforms.changed(C->samp, C->samp.index))
+            return;
+#endif
         if (GLAD_GL_ARB_separate_shader_objects)
             CHK_GL(glProgramUniform1i(C->samp.program, C->samp.location, C->samp.index));
         else
@@ -23,6 +27,10 @@ static class cl_sampler : public R_constant_setup
 BOOL R_constant_table::parse(void* _desc, u32 destination)
 {
     GLuint program = *(GLuint*)_desc;
+#ifdef XR_PLATFORM_APPLE
+    // Re-linking clears uniform values, and names may be reused after deletion.
+    g_macUniforms.reset();
+#endif
 
     // Get the maximum length of the constant name and allocate a buffer for it
     GLint maxLength;
@@ -42,6 +50,9 @@ BOOL R_constant_table::parse(void* _desc, u32 destination)
         GLint size;
         GLenum reg;
         CHK_GL(glGetActiveUniform(program, i, maxLength, NULL, &size, &reg, name));
+#ifdef XR_PLATFORM_APPLE
+        const bool single = size == 1 && !std::strchr(name, '[');
+#endif
 
         // Remove index from arrays
         if (size > 1)
@@ -134,6 +145,9 @@ BOOL R_constant_table::parse(void* _desc, u32 destination)
                 L.cls = RC_sampler;
                 L.location = r_location;
                 L.program = program;
+#ifdef XR_PLATFORM_APPLE
+                L.macSingle = single;
+#endif
             }
             else
             {
@@ -187,6 +201,9 @@ BOOL R_constant_table::parse(void* _desc, u32 destination)
             L.location = r_location;
             L.program = program;
         }
+#ifdef XR_PLATFORM_APPLE
+        C->get_load(destination).macSingle = single;
+#endif
     }
     sort(table.begin(), table.end(), [](const ref_constant& C1, const ref_constant& C2)
     {

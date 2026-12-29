@@ -276,6 +276,11 @@ void CParticlesObject::renderable_Render(u32 context_id, IRenderable* root)
     if (!psDeviceFlags.test(rsDrawParticles))
         return;
 
+#ifdef XR_PLATFORM_APPLE
+    // Multiple views can visit the same emitter concurrently. The lock in
+    // OnFrame alone cannot protect the test and update of dwLastTime here.
+    ScopeLock update{ &render_lock };
+#endif
     VERIFY(renderable.visual);
     const auto dt = Device.dwTimeGlobal - dwLastTime;
     if (dt)

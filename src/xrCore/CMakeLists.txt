@@ -452,6 +452,13 @@ target_include_directories(xrCore
     "${XRAY_SOURCE_DIR}/Externals/mimalloc/include"
 )
 
+if (APPLE)
+    # Keep MacTypes (Point, nil) out of engine and luabind unity sources.
+    target_sources(xrCore PRIVATE MacSavePath.cpp MacSavePath.h)
+    set_source_files_properties(MacSavePath.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON SKIP_PRECOMPILE_HEADERS ON)
+    target_link_libraries(xrCore PRIVATE "-framework CoreFoundation")
+endif()
+
 target_link_libraries(xrCore
     PUBLIC
     $<$<NOT:$<PLATFORM_ID:Android>>:pthread>

@@ -3,6 +3,7 @@
 
 #include "xrCore/_fbox.h"
 #include "xrCDB.h"
+#include <cstring>
 
 #if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
 #include <xmmintrin.h>
@@ -37,7 +38,15 @@ struct alignas(16) ray_t
     vec_t fwd_dir;
 };
 
-ICF u32& uf(float& x) { return (u32&)x; }
+// Reading through a u32& aliases a float. Optimized ARM64 builds may observe
+// stale sign bits for MaxT, incorrectly rejecting a camera ray above the scene.
+ICF u32 uf(float value)
+{
+    u32 bits;
+    static_assert(sizeof(bits) == sizeof(value));
+    std::memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
 ICF bool isect_fpu(const Fvector& min, const Fvector& max, const ray_t& ray, Fvector& coord)
 {
     Fvector MaxT;

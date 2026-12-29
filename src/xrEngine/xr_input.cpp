@@ -1,4 +1,7 @@
 #include "stdafx.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "xrEngine/MacBenchmark.h"
+#endif
 #pragma hdrstop
 
 #include "xr_input.h"
@@ -527,6 +530,16 @@ bool KbdKeyToButtonName(const int dik, xr_string& result)
         if (name && name[0])
         {
             result = StringFromUTF8(name, locale);
+#ifdef XR_PLATFORM_APPLE
+            // A non-Latin layout can narrow a letter to '?' in the legacy HUD.
+            // Use the physical label only when conversion lost the key name.
+            if (result == "?" && name[0] != '?')
+            {
+                cpcstr label = SDL_GetScancodeName(static_cast<SDL_Scancode>(dik));
+                if (label && label[0])
+                    result = label;
+            }
+#endif
             return true;
         }
     }
@@ -611,6 +624,10 @@ bool CInput::iGetAsyncMousePos(Ivector2& p, bool global /*= false*/) const
 
 bool CInput::iSetMousePos(const Ivector2& p, bool global /*= false*/) const
 {
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::hidden || MacBenchmark::flight)
+        return false;
+#endif
     if (global)
     {
 #if SDL_HAS_CAPTURE_AND_GLOBAL_MOUSE
@@ -628,6 +645,10 @@ bool CInput::iSetMousePos(const Ivector2& p, bool global /*= false*/) const
 
 void CInput::GrabInput(const bool grab)
 {
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::hidden || MacBenchmark::flight)
+        return;
+#endif
     // Self descriptive
     ShowCursor(!grab);
 
@@ -650,11 +671,19 @@ bool CInput::InputIsGrabbed() const
 
 void CInput::ShowCursor(const bool show)
 {
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::hidden || MacBenchmark::flight)
+        return;
+#endif
     SDL_ShowCursor(show ? SDL_TRUE : SDL_FALSE);
 }
 
 void CInput::SetCursor(const SDL_SystemCursor cursor)
 {
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::hidden || MacBenchmark::flight)
+        return;
+#endif
     SDL_Cursor* expected_cursor = mouseCursors[cursor] ? mouseCursors[cursor] : mouseCursors[ImGuiMouseCursor_Arrow];
     if (lastCursor != expected_cursor) // SDL function doesn't have an early out
     {

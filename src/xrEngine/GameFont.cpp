@@ -2,6 +2,9 @@
 #pragma hdrstop
 
 #include "GameFont.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "MacFontScale.h"
+#endif
 #include "xr_level_controller.h"
 #include "xrCore/Text/StringConversion.hpp"
 #include "Render.h"
@@ -161,7 +164,14 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName)
         }
     }
 
-    fCurrentHeight = fHeight;
+#ifdef XR_PLATFORM_APPLE
+    // The highest-resolution bitmap set is also used at 1080p. Match its
+    // proportions at high resolution, including on a scaled Retina surface.
+    glyphScale = MacFontScale(Device.dwWidth, Device.dwHeight);
+    if ((uFlags & fsDeviceIndependent) && !strstr(cTextureName, "ui_font_console_02"))
+        glyphScale = 1.f;
+#endif
+    fCurrentHeight = fHeight * glyphScale;
 
     CInifile::Destroy(ini);
 
@@ -232,6 +242,7 @@ u16 CGameFont::GetCutLengthPos(float fTargetWidth, pcstr pszText)
     VERIFY(pszText);
 
     xr_wide_char wsStr[MAX_MB_CHARS], wsPos[MAX_MB_CHARS];
+    fTargetWidth /= glyphScale;
     float fCurWidth = 0.0f, fDelta = 0.0f;
 
     u16 len = mbhMulti2Wide(wsStr, wsPos, MAX_MB_CHARS, pszText);
@@ -258,6 +269,7 @@ u16 CGameFont::SplitByWidth(u16* puBuffer, u16 uBufferSize, float fTargetWidth, 
     VERIFY(puBuffer && uBufferSize && pszText);
 
     xr_wide_char wsStr[MAX_MB_CHARS], wsPos[MAX_MB_CHARS];
+    fTargetWidth /= glyphScale;
     float fCurWidth = 0.0f, fDelta = 0.0f;
     u16 nLines = 0;
 
@@ -348,7 +360,7 @@ void CGameFont::OutNextVA(pcstr format, va_list args)
 void CGameFont::OutSkip(float val) { fCurrentY += val * CurrentHeight_(); }
 float CGameFont::SizeOf_(const char cChar)
 {
-    return (GetCharTC((u16)(u8)(((IsMultibyte() && cChar == ' ')) ? 0 : cChar)).z * vInterval.x);
+    return (GetCharTC((u16)(u8)(((IsMultibyte() && cChar == ' ')) ? 0 : cChar)).z * vInterval.x * glyphScale);
 }
 
 float CGameFont::SizeOf_(pcstr s)
@@ -390,7 +402,7 @@ float CGameFont::SizeOf_(pcstr s)
             }
         }
     }
-    return (X * vInterval.x);
+    return (X * vInterval.x * glyphScale);
 }
 
 float CGameFont::SizeOf_(const xr_wide_char* wsStr)
@@ -433,7 +445,7 @@ float CGameFont::SizeOf_(const xr_wide_char* wsStr)
             }
         }
     }
-    return (X * vInterval.x);
+    return (X * vInterval.x * glyphScale);
 }
 
 float CGameFont::CurrentHeight_() { return fCurrentHeight * vInterval.y; }

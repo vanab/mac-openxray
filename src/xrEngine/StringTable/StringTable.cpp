@@ -232,6 +232,22 @@ void CStringTable::Load(LPCSTR xml_file_full)
             continue;
         }
 
+#ifdef XR_PLATFORM_APPLE
+        // The classic archives name Windows in the exit button and confirmation.
+        // Preserve the original localization and its legacy character encoding.
+        xr_string platformText;
+        if (string_name && (xr_strcmp(string_name, "ui_mm_quit2windows") == 0 ||
+            xr_strcmp(string_name, "ui_mm_quit_windows_message") == 0))
+        {
+            platformText = string_text;
+            auto pos = platformText.find("Windows");
+            if (pos != xr_string::npos)
+            {
+                platformText.replace(pos, sizeof("Windows") - 1, "macOS");
+                string_text = platformText.c_str();
+            }
+        }
+#endif
         [[maybe_unused]] bool duplicate{};
         const STRING_VALUE str_val = ParseLine(string_text); // NOLINT
         {

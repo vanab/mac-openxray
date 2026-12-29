@@ -7,6 +7,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#ifdef XR_PLATFORM_APPLE
+#include "xrServerEntities/MacObjectNames.h"
+#endif
 
 IC void CALifeObjectRegistry::add(CSE_ALifeDynamicObject* object)
 {
@@ -19,6 +22,9 @@ IC void CALifeObjectRegistry::add(CSE_ALifeDynamicObject* object)
     }
 
     m_objects.insert(std::make_pair(object->ID, object));
+#ifdef XR_PLATFORM_APPLE
+    MacObjectNames::changed();
+#endif
 }
 
 IC void CALifeObjectRegistry::remove(const ALife::_OBJECT_ID& id, bool no_assert)
@@ -31,6 +37,9 @@ IC void CALifeObjectRegistry::remove(const ALife::_OBJECT_ID& id, bool no_assert
     }
 
     m_objects.erase(I);
+#ifdef XR_PLATFORM_APPLE
+    MacObjectNames::changed();
+#endif
 }
 
 IC CSE_ALifeDynamicObject* CALifeObjectRegistry::object(const ALife::_OBJECT_ID& id, bool no_assert) const

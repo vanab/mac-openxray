@@ -1,4 +1,8 @@
 #include "stdafx.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "xrEngine/MacBenchmark.h"
+#   include "xrEngine/MacPresentation.h"
+#endif
 
 #include "xrCore/xr_token.h"
 #include "xr_input.h"
@@ -113,6 +117,16 @@ void CRenderDevice::UpdateWindowProps()
     const bool windowed = psDeviceMode.WindowStyle != rsFullscreen;
     SelectResolution(windowed);
 
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::hidden)
+    {
+        // The benchmark renders to a private framebuffer. No desktop
+        // positioning, fullscreen transition or display mode change.
+        UpdateWindowRects();
+        ImGui::GetIO().DisplaySize = {float(dwWidth), float(dwHeight)};
+        return;
+    }
+#endif
     // Changing monitor, unset fullscreen for the previous monitor
     // and move the window to the new monitor
     if (SDL_GetWindowDisplayIndex(m_sdlWnd) != static_cast<int>(psDeviceMode.Monitor))
@@ -140,8 +154,18 @@ void CRenderDevice::UpdateWindowProps()
         const bool useDesktopFullscreen = b_is_Ready && psDeviceMode.WindowStyle == rsFullscreenBorderless;
 
         SDL_SetWindowBordered(m_sdlWnd, drawBorders ? SDL_TRUE : SDL_FALSE);
+#ifdef XR_PLATFORM_APPLE
+        // Keep the Cocoa window eligible for a native full-screen Space.
+        // The GL render target is sized independently from the desktop.
+        SDL_SetWindowResizable(m_sdlWnd, SDL_TRUE);
+        const int result = SDL_SetWindowFullscreen(m_sdlWnd,
+            useDesktopFullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_DISABLE);
+        if (result != 0)
+            Msg("! Mac fullscreen transition failed: %s", SDL_GetError());
+#else
         SDL_SetWindowResizable(m_sdlWnd, !useDesktopFullscreen ? SDL_TRUE : SDL_FALSE);
         SDL_SetWindowFullscreen(m_sdlWnd, useDesktopFullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_DISABLE);
+#endif
     }
     else if (b_is_Ready)
     {
@@ -162,7 +186,8 @@ void CRenderDevice::UpdateWindowProps()
     ImGuiIO& io = ImGui::GetIO();
 
     io.DisplaySize = { static_cast<float>(psDeviceMode.Width), static_cast<float>(psDeviceMode.Height) };
-    io.DisplayFramebufferScale = ImVec2{ float(dwWidth / m_rcWindowClient.w), float(dwHeight / m_rcWindowClient.h) };
+    io.DisplayFramebufferScale = ImVec2{ float(dwWidth) / std::max(1, m_rcWindowClient.w),
+        float(dwHeight) / std::max(1, m_rcWindowClient.h) };
 }
 
 void CRenderDevice::UpdateWindowRects()
@@ -235,6 +260,19 @@ void CRenderDevice::SelectResolution(const bool windowed)
 
     dwWidth = psDeviceMode.Width;
     dwHeight = psDeviceMode.Height;
+#ifdef XR_PLATFORM_APPLE
+    if (!GEnv.isDedicatedServer && MacPresentation::fixed4K())
+    {
+        dwWidth = 3840;
+        dwHeight = 2160;
+    }
+    else if (const auto* value = std::getenv("OPENXRAY_RENDER_PERCENT"))
+    {
+        const int scale = std::clamp(std::atoi(value), 50, 200);
+        dwWidth  = (dwWidth * scale / 100 + 1) & ~1u;
+        dwHeight = (dwHeight * scale / 100 + 1) & ~1u;
+    }
+#endif
 }
 
 SDL_Window* CRenderDevice::GetApplicationWindow()
@@ -244,6 +282,10 @@ SDL_Window* CRenderDevice::GetApplicationWindow()
 
 void CRenderDevice::OnErrorDialog(bool beforeDialog)
 {
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::hidden)
+        return;
+#endif
     const bool restore = !beforeDialog;
     const bool needUpdateInput = pInput && pInput->IsExclusiveMode();
 
@@ -258,6 +300,10 @@ void CRenderDevice::OnErrorDialog(bool beforeDialog)
 
 void CRenderDevice::OnFatalError()
 {
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::hidden)
+        return;
+#endif
     // make it sure window will hide in any way
     SDL_SetWindowFullscreen(m_sdlWnd, SDL_FALSE);
     SDL_SetWindowAlwaysOnTop(m_sdlWnd, SDL_FALSE);

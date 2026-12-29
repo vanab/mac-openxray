@@ -104,7 +104,7 @@ struct R_dsgraph_structure
         r_pmask(true, true);
     };
 
-    void reset()
+    void reset(bool keepPassStorage = false)
     {
         //marker = 0;
         context_id = INVALID_CONTEXT_ID;
@@ -129,12 +129,24 @@ struct R_dsgraph_structure
         lstSpatial.clear();
         lstVisuals.clear();
 
+        const auto resetPass = [keepPassStorage](auto& map)
+        {
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+            // render_graph empties both the item vectors and the map. Only
+            // reuse those drained pools. An abandoned pass must drop its data.
+            if (keepPassStorage && map.empty())
+                return;
+#else
+            (void)keepPassStorage;
+#endif
+            map.destroy();
+        };
         for (int i = 0; i < SHADER_PASSES_MAX; ++i)
         {
-            mapNormalPasses[0][i].destroy();
-            mapNormalPasses[1][i].destroy();
-            mapMatrixPasses[0][i].destroy();
-            mapMatrixPasses[1][i].destroy();
+            resetPass(mapNormalPasses[0][i]);
+            resetPass(mapNormalPasses[1][i]);
+            resetPass(mapMatrixPasses[0][i]);
+            resetPass(mapMatrixPasses[1][i]);
         }
         mapSorted.destroy();
         mapHUD.destroy();

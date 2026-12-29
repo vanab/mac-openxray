@@ -454,6 +454,17 @@ void CRender::create()
     }
 
     o.gbuffer_opt = ps_r2_ls_flags.test(R3FLAG_GBUFFER_OPT);
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    // Reuse the existing full-size R16F copy of the G-buffer depth. This
+    // keeps all 24 taps, without fetching the normals and material each time.
+    o.mac_ssao_taps = o.advancedpp && ps_r_ssao == 3 && o.gbuffer_opt && !o.msaa &&
+        !o.ssao_hbao && !o.ssao_hdao && !o.ssao_blur_on && !o.ssao_opt_data;
+    if (o.mac_ssao_taps)
+    {
+        o.ssao_opt_data = true;
+        o.ssao_half_data = false;
+    }
+#endif
 
     o.minmax_sm = ps_r3_minmax_sm;
     o.minmax_sm_screenarea_threshold = 1600 * 1200;
@@ -559,7 +570,7 @@ void CRender::reset_begin()
                 continue;
             try
             {
-                for (int id = 0; id < 3; ++id)
+                for (u32 id = 0; id < R__NUM_PARALLEL_CONTEXTS; ++id)
                     Lights_LastFrame[it]->svis[id].resetoccq();
             }
             catch (...)

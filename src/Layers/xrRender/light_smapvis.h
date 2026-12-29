@@ -17,8 +17,12 @@ public:
     u32 test_count;
     u32 test_current;
     dxRender_Visual* testQ_V;
-    u32 testQ_id;
-    u32 testQ_frame;
+    u32 testQ_id{};
+    u32 testQ_frame{};
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    bool testQ_pending{};
+    void discardQuery();
+#endif
     int id{-1};
 
 public:

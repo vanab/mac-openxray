@@ -35,6 +35,10 @@ IC void CBackend::set_RT(GLuint RT, u32 ID)
         pRT[ID] = RT;
         // TODO: OGL: Implement support for multi-sampled render targets
         CHK_GL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + ID, GL_TEXTURE_2D, RT, 0));
+#ifdef XR_PLATFORM_APPLE
+        if (ID == 0)
+            CHK_GL(glReadBuffer(RT ? GL_COLOR_ATTACHMENT0 : GL_NONE));
+#endif
     }
 }
 
@@ -56,7 +60,7 @@ IC void CBackend::ClearRT(GLuint rt, const Fcolor& color)
     CHK_GL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rt, 0));
 
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
     colorwrite_mask = u32(-1);
 #endif
     glClearColor(color.r, color.g, color.b, color.a);
@@ -67,11 +71,13 @@ IC void CBackend::ClearRT(GLuint rt, const Fcolor& color)
 IC void CBackend::ClearZB(GLuint zb, float depth)
 {
     VERIFY(pZB == zb); // do not allow to clear unbound depth
+#ifndef XR_PLATFORM_APPLE
     // TODO: OGL: Implement support for multi-sampled render targets
     CHK_GL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, zb, 0));
+#endif
 
     glDepthMask(GL_TRUE);
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
     depth_write_mask = TRUE;
 #endif
     glClearDepthf(depth);
@@ -89,9 +95,9 @@ IC void CBackend::ClearZB(GLuint zb, float depth, u8 stencil)
     glClearDepthf(depth);
 
     glStencilMask(~0);
-#ifdef XR_PLATFORM_WEB
-    depth_write_mask = TRUE;
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
     stencil_writemask = u32(~0);
+    depth_write_mask = TRUE;
 #endif
     glClearStencil(stencil);
 
@@ -116,7 +122,7 @@ IC bool CBackend::ClearRTRect(GLuint rt, const Fcolor& color, size_t numRects, c
 
         // Clear the color buffer without affecting the global state
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
         colorwrite_mask = u32(-1);
 #endif
         glClearColor(color.r, color.g, color.b, color.a);
@@ -146,7 +152,7 @@ IC bool CBackend::ClearZBRect(GLuint zb, float depth, size_t numRects, const Ire
         CHK_GL(glScissor(rects->left, bottom, rects->width(), rects->height()));
 
         glDepthMask(GL_TRUE);
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
         depth_write_mask = TRUE;
 #endif
         glClearDepthf(depth);
@@ -159,7 +165,7 @@ IC bool CBackend::ClearZBRect(GLuint zb, float depth, size_t numRects, const Ire
     return true;
 }
 
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
 inline SDeclaration* g_boundDeclaration = nullptr;
 inline GLuint g_boundVertexArray = 0;
 
@@ -181,7 +187,9 @@ ICF void CBackend::set_Format(SDeclaration* _decl)
 		stat.decl++;
 #endif
         decl = _decl;
-#ifdef XR_PLATFORM_WEB
+#ifdef XR_PLATFORM_APPLE
+        vb = 0;
+#elif defined(XR_PLATFORM_WEB)
         BindVertexArray(_decl->dcl);
         g_boundDeclaration = _decl;
         vb = 0;
@@ -282,7 +290,7 @@ ICF void CBackend::set_Vertices(GLuint _vb, u32 _vb_stride)
 #endif
         vb = _vb;
         vb_stride = _vb_stride;
-
+#ifndef XR_PLATFORM_APPLE
         if (GLAD_GL_ARB_vertex_attrib_binding)
         {
             CHK_GL(glBindVertexBuffer(0, vb, 0, vb_stride));
@@ -300,6 +308,7 @@ ICF void CBackend::set_Vertices(GLuint _vb, u32 _vb_stride)
             SetGLVertexPointer(decl);
 #endif
         }
+#endif
     }
 }
 
@@ -315,7 +324,7 @@ ICF void CBackend::set_Indices(GLuint _ib)
 #ifdef XR_PLATFORM_WEB
         if (g_boundDeclaration)
             g_boundDeclaration->bound_ib = ib;
-#else
+#elif !defined(XR_PLATFORM_APPLE)
         CHK_GL(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ib));
 #endif
     }
@@ -364,6 +373,22 @@ IC u32 GetIndexCount(D3DPRIMITIVETYPE T, u32 iPrimitiveCount)
 #endif // #ifdef DEBUG
     }
 }
+
+#ifdef XR_PLATFORM_APPLE
+// GL 4.1 lacks ARB_vertex_attrib_binding. Cache the vertex layout by the
+// actual buffers. glDrawElementsBaseVertex supplies offsets at draw time.
+inline void BindMacGeometry(SDeclaration* layout, GLuint vertices, GLuint indices, u32 stride)
+{
+    if (g_boundVertexArray && g_boundDeclaration == layout && layout->bound_vb == vertices &&
+        layout->bound_ib == indices && layout->bound_stride == stride)
+        return;
+    g_boundDeclaration = layout;
+    layout->bound_vb = vertices;
+    layout->bound_ib = indices;
+    layout->bound_stride = stride;
+    BindVertexArray(GetVertexArray(layout, 0));
+}
+#endif
 
 #ifdef XR_PLATFORM_WEB
 extern "C" void glDrawElementsInstancedBaseVertexBaseInstanceWEBGL(
@@ -422,6 +447,9 @@ ICF void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV,
 #ifdef XR_PLATFORM_WEB
     DrawIndexedBaseVertex(Topology, iIndexCount, startI, baseV);
 #else
+#ifdef XR_PLATFORM_APPLE
+    BindMacGeometry(decl, vb, ib, vb_stride);
+#endif
     CHK_GL(glDrawElementsBaseVertex(Topology, iIndexCount, GL_UNSIGNED_SHORT, (void*)(startI * sizeof(GLushort)), baseV));
 #endif
     PGO(Msg("PGO:DIP:%dv/%df", countV, PC));
@@ -438,6 +466,8 @@ ICF void CBackend::Render(D3DPRIMITIVETYPE T, u32 startV, u32 PC)
     constants.flush();
 #ifdef XR_PLATFORM_WEB
     SetBaseVertex(0);
+#elif defined(XR_PLATFORM_APPLE)
+    BindMacGeometry(decl, vb, 0, vb_stride);
 #endif
     CHK_GL(glDrawArrays(Topology, startV, iIndexCount));
     PGO(Msg("PGO:DIP:%dv/%df", iIndexCount, PC));
@@ -479,7 +509,7 @@ IC void CBackend::SetViewport(const D3D_VIEWPORT& viewport) const
 IC void CBackend::set_Stencil(u32 _enable, u32 _func, u32 _ref, u32 _mask, u32 _writemask, u32 _fail, u32 _pass,
                               u32 _zfail)
 {
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
     if (stencil_enable != _enable)
     {
         stencil_enable = _enable;
@@ -553,7 +583,7 @@ IC void CBackend::set_ZFunc(u32 _func)
     }
 }
 
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
 IC void CBackend::set_DepthWrite(u32 _enable)
 {
     if (depth_write_mask == _enable)
@@ -690,18 +720,37 @@ void CBackend::set_pass_targets(const ref_rt& _1, const ref_rt& _2, const ref_rt
         (GLenum)(_3 ? GL_COLOR_ATTACHMENT2 : GL_NONE)
     };
 
+#ifdef XR_PLATFORM_APPLE
+    // The logical command lists share a GL framebuffer. An invalidated
+    // list's zeroes don't tell us what the previous list left attached.
+    const bool depthOnly = zb && zb->fmt == D3DFMT_D32F_LOCKABLE;
+    if (depthOnly)
+        pRT[0] = pRT[1] = pRT[2] = GLuint(-1);
+#endif
     set_RT(_1 ? _1->pRT : 0, 0);
     set_RT(_2 ? _2->pRT : 0, 1);
     set_RT(_3 ? _3->pRT : 0, 2);
-    set_ZB(zb ? zb->pZRT : 0);
+#ifdef XR_PLATFORM_APPLE
+    if (depthOnly)
+    {
+        pZB = zb->pZRT;
+        stat.target_zb++;
+        CHK_GL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_TEXTURE_2D, 0, 0));
+        CHK_GL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, pZB, 0));
+    }
+    else
+#endif
+    {
+        set_ZB(zb ? zb->pZRT : 0);
+    }
 
-#ifdef XR_PLATFORM_WEB
+    CHK_GL(glDrawBuffers(3, buffers));
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
     VERIFY(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
 #else
     [[maybe_unused]] GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     VERIFY(status == GL_FRAMEBUFFER_COMPLETE);
 #endif
-    CHK_GL(glDrawBuffers(3, buffers));
 
     const D3D_VIEWPORT viewport = { 0, 0, curr_rt_width, curr_rt_height, 0.f, 1.f };
     SetViewport(viewport);

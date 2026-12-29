@@ -107,14 +107,25 @@ pcstr FS_Path::_update(string_path& dest, pcstr src) const
 #if !defined(XR_PLATFORM_WINDOWS) // XXX: replace with runtime check for case-sensitivity
     string_path fullPath;
     strconcat(fullPath, m_Path, temp);
+#ifdef XR_PLATFORM_APPLE
+    // Apple preserves m_Path. If the relative name already matches the
+    // fallback, both branches build exactly the same path. In particular,
+    // do not stat every archived file just to construct its virtual name.
+    xr_strlwr(temp);
+    if (std::strcmp(src, temp) == 0 ||
+        FS.exist(fullPath, FSType::External) || FS.exist(fullPath, FSType::Virtual))
+#else
     if (FS.exist(fullPath, FSType::External) || FS.exist(fullPath, FSType::Virtual))
+#endif
     {
         xr_strcpy(dest, fullPath);
         return dest;
     }
 #endif
 
+#ifndef XR_PLATFORM_APPLE
     xr_strlwr(temp);
+#endif
     strconcat(sizeof(dest), dest, m_Path, temp);
     return xr_fs_strlwr(dest);
 }

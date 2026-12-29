@@ -1,4 +1,7 @@
 #include "stdafx.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "MetalDriver.h"
+#endif
 #pragma hdrstop
 
 #include "../xrRender/ResourceManager.h"
@@ -52,6 +55,10 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
     target = (SampleCount > 1) ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D;
     const texture_upload_unit uploadUnit(target);
     glGenTextures(1, &pRT);
+#ifdef XR_PLATFORM_APPLE
+    if (xrmetal::requested())
+        xrmetal::markTarget(pRT);
+#endif
     CHK_GL(glBindTexture(target, pRT));
     if (SampleCount > 1)
         CHK_GL(glTexImage2DMultisample(GL_TEXTURE_2D_MULTISAMPLE, SampleCount, glTextureUtils::ConvertTextureFormat(fmt), w,
@@ -98,7 +105,7 @@ void CRT::resolve_into(CRT& destination) const
     RCache.set_RT(pRT, 0);
     RCache.set_RT(destination.pRT, 1);
 
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
     VERIFY(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
 #else
     [[maybe_unused]] GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);

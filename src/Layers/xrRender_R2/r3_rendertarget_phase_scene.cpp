@@ -1,4 +1,7 @@
 #include "stdafx.h"
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+#   include "Layers/xrRenderGL/MacFrameTargets.h"
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -22,10 +25,20 @@ void CRenderTarget::phase_scene_prepare()
                                             ((ps_r_sun_shafts > 0) && (fValue >= 0.0001)) || (ps_r_ssao > 0)))
     {
         //	TODO: DX11: Check if we need to set RT here.
-        u_setrt(RCache, Device.dwWidth, Device.dwHeight, rt_Position->pRT, 0, 0, rt_MSAADepth);
-
         const Fcolor color{}; // black
-        RCache.ClearRT(rt_Position, color);
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        if (MacFrameTargets::twoColors())
+        {
+            // Match phase_scene_begin so the first draw needs no reattachment.
+            u_setrt(RCache, rt_Position, rt_Color, rt_MSAADepth);
+            MacFrameTargets::clearColors();
+        }
+        else
+#endif
+        {
+            u_setrt(RCache, Device.dwWidth, Device.dwHeight, rt_Position->pRT, 0, 0, rt_MSAADepth);
+            RCache.ClearRT(rt_Position, color);
+        }
         // RCache.ClearRT(rt_Normal, color);
         // RCache.ClearRT(rt_Color, color);
         if (!RImplementation.o.msaa)

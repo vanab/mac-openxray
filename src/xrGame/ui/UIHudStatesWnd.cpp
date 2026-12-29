@@ -31,6 +31,7 @@ CUIHudStatesWnd::CUIHudStatesWnd()
 
 void CUIHudStatesWnd::reset_ui()
 {
+    UpdateActiveItemInfo(nullptr);
     hud_zones_list.clear();
 }
 
@@ -159,7 +160,11 @@ void CUIHudStatesWnd::InitFromXml(CUIXml& xml, LPCSTR path)
     xml.SetLocalRoot(stored_root);
 }
 
-void CUIHudStatesWnd::on_connected() { Load_section(); }
+void CUIHudStatesWnd::on_connected()
+{
+    UpdateActiveItemInfo(nullptr);
+    Load_section();
+}
 void CUIHudStatesWnd::Load_section()
 {
     //	m_actor_radia_factor = pSettings->r_float( "radiation_zone_detector", "actor_radia_factor" );
@@ -217,6 +222,7 @@ void CUIHudStatesWnd::Update()
     CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
     if (!actor)
     {
+        UpdateActiveItemInfo(nullptr);
         return;
     }
 
@@ -317,22 +323,35 @@ void CUIHudStatesWnd::UpdateHealth(CActor* actor)
 
 void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
 {
-    PIItem item = actor->inventory().ActiveItem();
+    PIItem item = actor ? actor->inventory().ActiveItem() : nullptr;
     if (item)
     {
-        if (m_b_force_update)
+        // GetBriefInfo also writes live fields on a cache hit. Keep the
+        // remaining fields for this HUD only, never a pointer to the item.
+        const u16 actor_id = actor->ID();
+        const u16 item_id = item->object_id();
+        const u32 inventory_frame = actor->inventory().ModifyFrame();
+        const bool refresh = m_b_force_update || actor_id != m_item_actor_id ||
+            item_id != m_item_id || inventory_frame != m_item_inventory_frame;
+        II_BriefInfo& item_info = m_item_info;
+        if (refresh)
         {
-            if (item->cast_weapon())
-                item->cast_weapon()->ForceUpdateAmmo();
+            item_info.clear();
+            m_item_actor_id = actor_id;
+            m_item_id = item_id;
+            m_item_inventory_frame = inventory_frame;
+            if (auto* source = item->cast_weapon())
+                source->ForceUpdateAmmo();
             m_b_force_update = false;
         }
 
-        II_BriefInfo item_info;
+        const shared_str previous_icon = item_info.icon;
         item->GetBriefInfo(item_info);
 
         if (m_fire_mode)
             m_fire_mode->SetText(item_info.fire_mode.c_str());
-        SetAmmoIcon(item_info.icon.c_str());
+        if (refresh || previous_icon != item_info.icon)
+            SetAmmoIcon(item_info.icon);
 
         if (m_ui_weapon_cur_ammo)
         {
@@ -425,6 +444,11 @@ void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
     }
     else
     {
+        if (!m_b_force_update)
+        {
+            m_item_info.clear();
+            m_b_force_update = true;
+        }
         m_ui_weapon_icon->Show(false);
 
         if (m_ui_weapon_cur_ammo)

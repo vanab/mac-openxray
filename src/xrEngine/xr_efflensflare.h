@@ -130,6 +130,10 @@ protected:
 public:
     CLensFlare();
     virtual ~CLensFlare();
+#ifdef XR_PLATFORM_APPLE
+    // Flares and gradients are blended after combine, before postprocessing.
+    bool hasPostFlares() const { return bRender && m_Current && fBlend >= EPS_L; }
+#endif
 
     void OnFrame(const CEnvDescriptorMixer& currentEnv, float time_factor);
     void __fastcall Render(bool bSun, bool bFlares, bool bGradient);

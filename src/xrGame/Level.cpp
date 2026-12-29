@@ -1,4 +1,7 @@
 #include "pch_script.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "xrEngine/MacBenchmark.h"
+#endif
 #include "xrEngine/FDemoRecord.h"
 #include "xrEngine/FDemoPlay.h"
 #include "xrEngine/Environment.h"
@@ -545,6 +548,10 @@ void CLevel::OnFrame()
             xr_delete(pStatGraphR);
 #endif
     }
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::flight)
+        return;
+#endif
     g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), game->GetEnvironmentGameTimeFactor());
     if (!GEnv.isDedicatedServer)
         GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
@@ -566,12 +573,18 @@ void CLevel::OnFrame()
             m_level_sound_manager->Update();
 
         // defer LUA-GC-STEP
+#ifdef XR_PLATFORM_APPLE
+        // The script VM is also used by the UI during rendering. Keep its
+        // incremental collection on the main thread to avoid racing the UI.
+        script_gc();
+#else
         if (g_mt_config.test(mtLUA_GC))
         {
             Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CLevel::script_gc));
         }
         else
             script_gc();
+#endif
     }
     if (pStatGraphR)
     {
@@ -607,8 +620,33 @@ void CLevel::script_gc()
         ps_lua_gc_method = 1;
 
     case 1:
-        lua_gc(GEnv.ScriptEngine->lua(), LUA_GCSTEP, psLUA_GCSTEP);
+    {
+        int step = psLUA_GCSTEP;
+#ifdef XR_PLATFORM_APPLE
+        if (ClearSkyMode && step == 100 && std::strstr(Core.Params, "-mac_extreme "))
+        {
+#ifdef LUA_GCSTEPBATCH
+            // Both initial level load and same-level reload use 60 precache frames.
+            // Finalizers can relink objects that only the next collection can free.
+            if (Device.dwPrecacheFrame == 1 && Device.dwPrecacheTotal == 60)
+            {
+                lua_gc(GEnv.ScriptEngine->lua(), LUA_GCCOLLECT, 0);
+                lua_gc(GEnv.ScriptEngine->lua(), LUA_GCCOLLECT, 0);
+                Msg("* Mac Clear Sky Lua load cleanup complete");
+            }
+            // Do regular work at the frame boundary. The stock KiB command
+            // may drain hundreds of pending increments in one NPC update.
+            // Only replace the default budget, keeping console overrides.
+            lua_gc(GEnv.ScriptEngine->lua(), LUA_GCSTEPBATCH, 64);
+            break;
+#else
+            step = 16;
+#endif
+        }
+#endif
+        lua_gc(GEnv.ScriptEngine->lua(), LUA_GCSTEP, step);
         break;
+    }
     }
 
     AIStats.LuaGC.End();

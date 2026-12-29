@@ -1,9 +1,16 @@
 #include "stdafx.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "xrEngine/xr_efflensflare.h"
+#endif
 #include "Layers/xrRender/dxEnvironmentRender.h"
 
 #define STENCIL_CULL 0
+
+#ifdef XR_PLATFORM_APPLE
+#   include "Layers/xrRenderGL/MacFrameTargets.h"
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -45,6 +52,14 @@ void CRenderTarget::phase_combine()
     }
 
     // low/hi RTs
+#ifdef XR_PLATFORM_APPLE
+    if (!RImplementation.o.msaa)
+    {
+        u_setrt(RCache, rt_Generic_0_r, rt_Generic_1_r, nullptr, rt_MSAADepth);
+        MacFrameTargets::clearColors();
+    }
+    else
+#endif
     {
         // Clear to zero
         RCache.ClearRT(rt_Generic_0_r, {});
@@ -286,7 +301,25 @@ void CRenderTarget::phase_combine()
         PP_Complex = FALSE;
 
     // HOLGER - HACK
+#ifdef XR_PLATFORM_APPLE
+    // A neutral postprocess only brightens the upper half of the 8-bit
+    // range by one code value. Fold it into the final combine when no
+    // subsequent lens flares or camera effects need the intermediate image.
+    static const shared_str neutralName("macNeutralPost");
+    const auto& combine = s_combine->E[bDistort ? 4 : 2];
+    const auto* flare = g_pGamePersistent ? g_pGamePersistent->Environment().eff_LensFlare : nullptr;
+    const bool canFuse = g_pGameLevel && !_menu_pp && !PP_Complex && !RImplementation.o.msaa &&
+        RImplementation.o.gbuffer_opt &&
+        !ps_r2_ls_flags.test(R2FLAG_AA) && param_blur == 0 && param_gray == 0 && param_noise == 0 &&
+        param_duality_h == 0 && param_duality_v == 0 && param_color_map_influence == 0 &&
+        (param_color_base & 0xffffff) == 0x808080 && param_color_add.x == 0 && param_color_add.y == 0 &&
+        param_color_add.z == 0 && ps_r1_pps_u == 0 && ps_r1_pps_v == 0 && (!flare || !flare->hasPostFlares()) &&
+        combine && !combine->passes.empty() && combine->passes[0]->constants &&
+        combine->passes[0]->constants->get(neutralName);
+    PP_Complex = !canFuse;
+#else
     PP_Complex = TRUE;
+#endif
 
     // Combine everything + perform AA
     if (RImplementation.o.msaa)
@@ -402,6 +435,9 @@ void CRenderTarget::phase_combine()
         //.		RCache.set_c				("dof_params",	ps_r2_dof.x, ps_r2_dof.y, ps_r2_dof.z, ps_r2_dof_sky);
         RCache.set_c("dof_kernel", vDofKernel.x, vDofKernel.y, ps_r2_dof_kernel_size, 0.f);
 
+#ifdef XR_PLATFORM_APPLE
+        RCache.set_c(neutralName, canFuse ? 1.f : 0.f, 0.f, 0.f, 0.f);
+#endif
         RCache.set_Geometry(g_aa_AA);
         RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
@@ -418,6 +454,15 @@ void CRenderTarget::phase_combine()
         PIX_EVENT(phase_pp);
         phase_pp();
     }
+#ifdef XR_PLATFORM_APPLE
+    else
+    {
+        // Keep the same noise animation phase and random number sequence.
+        RCache.set_Element(s_postprocess_msaa->E[0]);
+        Fvector2 n0, n1;
+        u_calc_tc_noise(n0, n1);
+    }
+#endif
 
     //	Re-adapt luminance
     RCache.set_Stencil(FALSE);

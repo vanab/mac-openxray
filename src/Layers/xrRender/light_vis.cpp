@@ -79,6 +79,17 @@ void light::vis_update()
 
     const u32 frame = Device.dwFrame;
     const auto fragments = RImplementation.occq_get(vis.query_id);
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    if (fragments == 0xffffffff)
+    {
+        // A pending result is not proof of occlusion. Draw this frame and
+        // re-test promptly instead of caching the guess for 10-20 frames.
+        vis.visible = true;
+        vis.pending = false;
+        vis.frame2test = frame + 1;
+        return;
+    }
+#endif
     // Log					("",fragments);
     vis.visible = (fragments > cullfragments);
     vis.pending = false;

@@ -93,7 +93,7 @@ void CBlender_deffer_flat::Compile(CBlender_Compile& C)
         break;
     }
 #else
-#if RENDER == R_R4
+#if RENDER == R_R4 || defined(XR_PLATFORM_APPLE)
     C.TessMethod = oTessellation.IDselected;
 #endif
 

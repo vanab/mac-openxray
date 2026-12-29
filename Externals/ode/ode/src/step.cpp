@@ -29,6 +29,9 @@
 #include <ode/error.h>
 #include <ode/matrix.h>
 #include "lcp.h"
+#ifdef __APPLE__
+#include "quickstep.h"
+#endif
 #include "util.h"
 
 //****************************************************************************
@@ -527,7 +530,7 @@ void dInternalStepIsland_x1 (dxWorld *world, dxBody * const *body, int nb,
 //****************************************************************************
 // an optimized version of dInternalStepIsland1()
 
-void dInternalStepIsland_x2 (dxWorld *world, dxBody * const *body, int nb,
+static bool dInternalStepIsland_x2 (dxWorld *world, dxBody * const *body, int nb,
 			     dxJoint * const *_joint, int nj, dReal stepsize)
 {
   int i,j,k;
@@ -835,7 +838,13 @@ void dInternalStepIsland_x2 (dxWorld *world, dxBody * const *body, int nb,
 #   endif
     dReal *lambda = (dReal*) ALLOCA (m * sizeof(dReal));
     dReal *residual = (dReal*) ALLOCA (m * sizeof(dReal));
+#   if defined(__APPLE__) && !defined(COMPARE_METHODS)
+    // Do not publish feedback or integrate a partial constraint solution.
+    if (!dSolveLCP (m,A,lambda,rhs,residual,nub,lo,hi,findex))
+      return false;
+#   else
     dSolveLCP (m,A,lambda,rhs,residual,nub,lo,hi,findex);
+#   endif
 
 //  OLD WAY - direct factor and solve
 //
@@ -975,6 +984,7 @@ void dInternalStepIsland_x2 (dxWorld *world, dxBody * const *body, int nb,
   dTimerEnd();
   if (m > 0) dTimerReport (stdout,1);
 # endif
+  return true;
 }
 
 //****************************************************************************
@@ -983,7 +993,26 @@ void dInternalStepIsland (dxWorld *world, dxBody * const *body, int nb,
 			  dxJoint **joint, int nj, dReal stepsize)
 {
 # ifndef COMPARE_METHODS
+#  ifdef __APPLE__
+  // The exact step adds gravity, gyroscopic torque and motor loads before
+  // the solve. Save the input loads so a retry applies each force once.
+  // x2 works on its own joint list and returns before moving any bodies.
+  struct BodyLoads { dVector3 force, torque; };
+  BodyLoads *loads = (BodyLoads*) ALLOCA (nb * sizeof(BodyLoads));
+  for (int i=0; i<nb; ++i) {
+    memcpy (loads[i].force,body[i]->facc,sizeof(dVector3));
+    memcpy (loads[i].torque,body[i]->tacc,sizeof(dVector3));
+  }
+  if (!dInternalStepIsland_x2 (world,body,nb,joint,nj,stepsize)) {
+    for (int i=0; i<nb; ++i) {
+      memcpy (body[i]->facc,loads[i].force,sizeof(dVector3));
+      memcpy (body[i]->tacc,loads[i].torque,sizeof(dVector3));
+    }
+    dxQuickStepper (world,body,nb,joint,nj,stepsize);
+  }
+#  else
   dInternalStepIsland_x2 (world,body,nb,joint,nj,stepsize);
+#  endif
 # endif
 
 # ifdef COMPARE_METHODS

@@ -1,4 +1,8 @@
 #include "stdafx.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "MacSsao.h"
+#   include "MetalDriver.h"
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -188,6 +192,30 @@ void CRenderTarget::build_textures()
         CHK_GL(glBindTexture(GL_TEXTURE_2D, t_noise_surf[it3]));
         CHK_GL(glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, TEX_jitter, TEX_jitter, GL_RGBA, GL_FLOAT, tempDataHBAO));
 
+
+#ifdef XR_PLATFORM_APPLE
+        // Keep the exact GL_RGBA8 seed and the precision of a float shader.
+        if (RImplementation.o.mac_ssao_taps)
+        {
+            static_assert(TEX_jitter == 64);
+            constexpr u32 width = TEX_jitter * MacSsao::Pairs;
+            xr_vector<float> taps(width * TEX_jitter * 4);
+            for (u32 i = 0; i < TEX_jitter * TEX_jitter; ++i)
+                MacSsao::generate(tempData[0][i], taps.data() + i * 2 * MacSsao::TapCount);
+
+            if (xrmetal::current())
+                xrmetal::setAoOffsets(taps.data(), static_cast<unsigned>(taps.size()));
+            else
+            {
+                CHK_GL(glGenTextures(1, &t_mac_ao_surf));
+                CHK_GL(glBindTexture(GL_TEXTURE_2D, t_mac_ao_surf));
+                CHK_GL(glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, width, TEX_jitter));
+                CHK_GL(glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, TEX_jitter, GL_RGBA, GL_FLOAT, taps.data()));
+                t_mac_ao = RImplementation.Resources->_CreateTexture(r2_mac_ao_taps);
+                t_mac_ao->surface_set(GL_TEXTURE_2D, t_mac_ao_surf);
+            }
+        }
+#endif
 
         //	Create noise mipped
         {

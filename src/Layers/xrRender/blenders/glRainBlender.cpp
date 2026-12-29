@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "dx11RainBlender.h"
+#include "xrEngine/defines.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -57,9 +58,11 @@ void CBlender_rain::Compile(CBlender_Compile& C)
         //C.r_Sampler		("s_water",	"water" DELIMITER "water_studen");
         //C.r_Sampler		("s_water",	"water" DELIMITER "water_normal");
 
-        C.r_Sampler("s_water", "water" DELIMITER "water_SBumpVolume");
+        if (!ShadowOfChernobylMode)
+            C.r_Sampler("s_water", "water" DELIMITER "water_SBumpVolume");
         //C.r_Sampler		("s_waterFall",	"water" DELIMITER "water_normal");
-        C.r_Sampler("s_waterFall", "water" DELIMITER "water_flowing_nmap");
+        C.r_Sampler("s_waterFall", ShadowOfChernobylMode ? "water" DELIMITER "water_normal" :
+            "water" DELIMITER "water_flowing_nmap");
 
         C.r_End();
 
@@ -164,9 +167,11 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
         //C.r_Sampler		("s_water",	"water" DELIMITER "water_studen");
         //C.r_Sampler		("s_water",	"water" DELIMITER "water_normal");
 
-        C.r_Sampler("s_water", "water" DELIMITER "water_SBumpVolume");
+        if (!ShadowOfChernobylMode)
+            C.r_Sampler("s_water", "water" DELIMITER "water_SBumpVolume");
         //C.r_dx11Texture		("s_waterFall",	"water" DELIMITER "water_normal");
-        C.r_Sampler("s_waterFall", "water" DELIMITER "water_flowing_nmap");
+        C.r_Sampler("s_waterFall", ShadowOfChernobylMode ? "water" DELIMITER "water_normal" :
+            "water" DELIMITER "water_flowing_nmap");
 
         C.r_End();
 

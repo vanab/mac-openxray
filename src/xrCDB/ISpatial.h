@@ -11,6 +11,10 @@
 
 #include "xrCDB.h"
 
+#ifdef XR_PLATFORM_APPLE
+#include <atomic>
+#endif
+
 // Distance in meters an object may drift from the point where its sector was last detected before the cached
 // sector is invalidated. Exposed as the "r__sector_update_distance" console command; 0 re-detects on any move.
 XRCDB_API extern float ps_r__sector_update_distance;
@@ -30,7 +34,14 @@ public:
 class IRender_Sector
 {
 public:
+#ifdef XR_PLATFORM_APPLE
+    // SpatialData has four-byte packing. An eight-byte sector at offset
+    // 44 can straddle a cache line while a shadow worker reads it. Level
+    // triangle sector indices are 16-bit, so 32 bits also leave a sentinel.
+    using sector_id_t = u32;
+#else
     using sector_id_t = size_t;
+#endif
     static auto constexpr INVALID_SECTOR_ID = static_cast<sector_id_t>(-1);
 
     virtual ~IRender_Sector() = default;
@@ -107,14 +118,27 @@ class IRender_Light;
 class SpatialData
 {
 public:
+#ifdef XR_PLATFORM_APPLE
+    std::atomic<u32> type{0};
+#else
     u32 type = 0; // STYPE_
+#endif
     Fsphere sphere;
     Fvector node_center; // Cached node center for TBV optimization
     float node_radius; // Cached node bounds for TBV optimization
     ISpatial_NODE* node_ptr; // Cached parent node for "empty-members" optimization
+#ifdef XR_PLATFORM_APPLE
+    std::atomic<IRender_Sector::sector_id_t> sector_id{IRender_Sector::INVALID_SECTOR_ID};
+#else
     IRender_Sector::sector_id_t sector_id;
+#endif
     ISpatial_DB* space; // allow different spaces
 };
+
+#ifdef XR_PLATFORM_APPLE
+static_assert(std::atomic<u32>::is_always_lock_free && alignof(SpatialData) >= alignof(std::atomic<u32>));
+static_assert(offsetof(SpatialData, sector_id) % alignof(std::atomic<u32>) == 0);
+#endif
 
 class XRCDB_API XR_NOVTABLE ISpatial
 {

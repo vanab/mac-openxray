@@ -2,6 +2,9 @@
 #pragma hdrstop
 
 #include "Environment.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "MacStorm.h"
+#endif
 #include "xr_efflensflare.h"
 #include "thunderbolt.h"
 #include "Rain.h"
@@ -506,6 +509,12 @@ void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDesc
     }
 
     fog_distance = (fi * A.fog_distance + f * B.fog_distance);
+#ifdef XR_PLATFORM_APPLE
+    // Keep the authored weather curve and local modifiers. Extend the
+    // fog endpoint together with the far clip plane in the long-view mode.
+    if (psVisDistance > 1.f && !Mdf.use_flags.test(eViewDist) && !Mdf.use_flags.test(eFogDensity))
+        fog_distance = std::min(far_plane, fog_distance * psVisDistance);
+#endif
     fog_near = (1.0f - fog_density) * 0.85f * fog_distance;
     fog_far = 0.99f * fog_distance;
 
@@ -573,6 +582,9 @@ void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDesc
     lens_flare = f < 0.5f ? A.lens_flare : B.lens_flare;
     thunderbolt = f < 0.5f ? A.thunderbolt : B.thunderbolt;
     env_ambient = Random.randF() < 1.f - f ? A.env_ambient : B.env_ambient;
+#ifdef XR_PLATFORM_APPLE
+    MacStorm::mix(*this, A, B, f, parent.IsWFXPlaying());
+#endif
 
     if (soc_style)
     {

@@ -5,6 +5,15 @@
 #include "Static/UIStatic.h"
 #include "Buttons/UIBtnHint.h"
 #include "xrEngine/xr_input.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "xrEngine/MacPresentation.h"
+
+static MacPresentation::Rect macCursorViewport()
+{
+    const auto& window = Device.m_rcWindowClient;
+    return MacPresentation::viewport(std::max(1, window.w), std::max(1, window.h));
+}
+#endif
 
 void CUICursor::InitInternal()
 {
@@ -29,12 +38,20 @@ void CUICursor::OnDeviceReset()
     correction.y = UI_BASE_HEIGHT / (float)Device.m_rcWindowClient.h;
 
     SDL_Rect display;
+#ifdef XR_PLATFORM_APPLE
+    // Window and pointer coordinates are both in points, including Retina.
+    if (0 == SDL_GetDisplayBounds(SDL_GetWindowDisplayIndex(Device.m_sdlWnd), &display))
+    {
+        m_bound_to_system_cursor = display.h >= Device.m_rcWindowClient.h && display.w >= Device.m_rcWindowClient.w;
+    }
+#else
     if (0 == SDL_GetDisplayBounds(0, &display))
     {
         const u32 screen_size_x = display.w - display.x;
         const u32 screen_size_y = display.h - display.y;
         m_bound_to_system_cursor = screen_size_y >= Device.dwHeight && screen_size_x >= Device.dwWidth;
     }
+#endif
     if (m_bound_to_system_cursor) // sanity
         Device.UpdateWindowRects();
 }
@@ -93,12 +110,28 @@ void CUICursor::SetUICursorPosition(Fvector2 pos)
     Ivector2 p;
     p.x = iFloor(vPos.x / correction.x);
     p.y = iFloor(vPos.y / correction.y);
+#ifdef XR_PLATFORM_APPLE
+    if (MacPresentation::fixed4K())
+    {
+        const auto rect = macCursorViewport();
+        p.x = rect.pointX(vPos.x / UI_BASE_WIDTH);
+        p.y = rect.pointY(vPos.y / UI_BASE_HEIGHT);
+    }
+#endif
     std::ignore = pInput->iSetMousePos(p);
 }
 
 void CUICursor::UpdateCursorPosition(Fvector2 pos)
 {
     vPrevPos = vPos;
+#ifdef XR_PLATFORM_APPLE
+    const auto rect = macCursorViewport();
+    if (MacPresentation::fixed4K())
+    {
+        correction.x = UI_BASE_WIDTH / float(rect.w);
+        correction.y = UI_BASE_HEIGHT / float(rect.h);
+    }
+#endif
     if (pInput->IsExclusiveMode() || !m_bound_to_system_cursor)
     {
         constexpr float sens = 1.0f;
@@ -109,6 +142,10 @@ void CUICursor::UpdateCursorPosition(Fvector2 pos)
     {
         Ivector2 pti;
         pInput->iGetAsyncMousePos(pti);
+#ifdef XR_PLATFORM_APPLE
+        pti.x -= rect.x;
+        pti.y -= rect.y;
+#endif
         vPos.x = (float)pti.x * correction.x;
         vPos.y = (float)pti.y * correction.y;
     }

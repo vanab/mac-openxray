@@ -254,7 +254,7 @@ void CBlender_deffer_model::Compile(CBlender_Compile& C)
 
         bool bUseATOC = (bAref && (RImplementation.o.msaa_alphatest == CRender::MSAA_ATEST_DX10_0_ATOC));
 
-#if RENDER == R_R4
+#if RENDER == R_R4 || defined(XR_PLATFORM_APPLE)
         C.TessMethod = oTessellation.IDselected;
 #endif
 

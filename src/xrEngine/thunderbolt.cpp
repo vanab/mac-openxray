@@ -1,9 +1,15 @@
 #include "stdafx.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "xrEngine/MacBenchmark.h"
+#endif
 
 #ifndef _EDITOR
 #include "Render.h"
 #endif
 #include "thunderbolt.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "MacStorm.h"
+#endif
 
 #include "IGame_Persistent.h"
 #include "LightAnimLibrary.h"
@@ -297,6 +303,9 @@ void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
     }
     if (state == stWorking)
     {
+#ifdef XR_PLATFORM_APPLE
+        if (MacBenchmark::flight) MacBenchmark::flash = true;
+#endif
         if (current_time > life_time)
             state = stIdle;
         current_time += Device.fTimeDelta;
@@ -309,14 +318,21 @@ void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
         lightning_phase = 1.5f * (current_time / life_time);
         clamp(lightning_phase, 0.f, 1.f);
 
+#ifdef XR_PLATFORM_APPLE
+        const bool storm = MacStorm::rainyThunder(currentEnv) && g_pGamePersistent &&
+            !g_pGamePersistent->Environment().IsWFXPlaying();
+        const auto [skyGain, sunGain, fogGain] = MacStorm::flash(fClr, storm, p_sky_color, p_sun_color, p_fog_color);
+#else
+        const float skyGain = p_sky_color, sunGain = p_sun_color, fogGain = p_fog_color;
+#endif
         Fvector& sky_color = currentEnv.sky_color;
-        sky_color.mad(fClr, p_sky_color);
+        sky_color.mad(fClr, skyGain);
         clamp(sky_color.x, 0.f, 1.f);
         clamp(sky_color.y, 0.f, 1.f);
         clamp(sky_color.z, 0.f, 1.f);
 
-        currentEnv.sun_color.mad(fClr, p_sun_color);
-        currentEnv.fog_color.mad(fClr, p_fog_color);
+        currentEnv.sun_color.mad(fClr, sunGain);
+        currentEnv.fog_color.mad(fClr, fogGain);
 
         if (GEnv.Render->GenerationIsR2OrHigher())
         {

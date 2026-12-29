@@ -1,4 +1,8 @@
 #include "stdafx.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "xrEngine/MacBenchmark.h"
+#   include "xrEngine/xr_object.h"
+#endif
 
 #include "xrEngine/CustomHUD.h"
 #include "xrCore/Threading/TaskManager.hpp"
@@ -107,6 +111,9 @@ void CRender::Calculate()
     }
 
     //
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::flight) MacBenchmark::sector = unsigned(last_sector_id);
+#endif
     Lights.Update();
 
     // Check if we touch some light even trough portal
@@ -120,7 +127,7 @@ void CRender::Calculate()
             spatial->spatial_updatesector(dsgraph_main.detect_sector(entity_pos));
         }
 
-        const auto sector_id = spatial->GetSpatialData().sector_id;
+        const IRender_Sector::sector_id_t sector_id = spatial->GetSpatialData().sector_id;
         if (sector_id == IRender_Sector::INVALID_SECTOR_ID)
             continue; // disassociated from S/P structure
 
@@ -131,6 +138,16 @@ void CRender::Calculate()
         Lights.add_light(L);
     }
 
+#ifdef XR_PLATFORM_APPLE
+    // All sun cascades and local shadow passes can run in parallel. Refresh
+    // the actor once, before any of them can write its cached position.
+    if (g_pGameLevel && ps_r__common_flags.test(RFLAG_ACTOR_SHADOW))
+    {
+        auto* actor = g_pGameLevel->CurrentViewEntity();
+        if (actor && (actor->GetSpatialData().type & STYPEFLAG_INVALIDSECTOR))
+            actor->spatial_updatesector(dsgraph_main.detect_sector(actor->spatial_sector_point()));
+    }
+#endif
     TaskScheduler->Wait(*ProcessHOMTask);
 
     r_main.init();

@@ -1,4 +1,7 @@
 #include "stdafx.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "MetalDriver.h"
+#endif
 
 #include "dxImGuiRender.h"
 
@@ -47,6 +50,10 @@ void dxImGuiRender::Frame()
 #if defined(USE_DX11)
     ImGui_ImplDX11_NewFrame();
 #elif defined(USE_OGL)
+#ifdef XR_PLATFORM_APPLE
+    if (xrmetal::requested())
+        return xrmetal::uiFrame();
+#endif
     ImGui_ImplOpenGL3_NewFrame();
 #endif
 }
@@ -61,6 +68,10 @@ void dxImGuiRender::Render(ImDrawData* data)
 #if defined(USE_DX11)
     ImGui_ImplDX11_RenderDrawData(data);
 #elif defined(USE_OGL)
+#ifdef XR_PLATFORM_APPLE
+    if (xrmetal::requested())
+        return xrmetal::uiRender(data);
+#endif
     ImGui_ImplOpenGL3_RenderDrawData(data);
 #endif
 }
@@ -85,6 +96,10 @@ void dxImGuiRender::OnDeviceCreate(ImGuiContext* context)
 #if defined(USE_DX11)
     ImGui_ImplDX11_Init(HW.pDevice, HW.get_context(CHW::IMM_CTX_ID));
 #elif defined(USE_OGL)
+#ifdef XR_PLATFORM_APPLE
+    if (xrmetal::requested())
+        return xrmetal::uiCreate();
+#endif
     ImGui_ImplOpenGL3_Init();
 #endif
 }
@@ -93,6 +108,10 @@ void dxImGuiRender::OnDeviceDestroy()
 #if defined(USE_DX11)
     ImGui_ImplDX11_Shutdown();
 #elif defined(USE_OGL)
+#ifdef XR_PLATFORM_APPLE
+    if (xrmetal::requested())
+        return xrmetal::uiDestroy();
+#endif
     ImGui_ImplOpenGL3_Shutdown();
 #endif
 }
@@ -102,6 +121,10 @@ void dxImGuiRender::OnDeviceResetBegin()
 #if defined(USE_DX11)
     ImGui_ImplDX11_InvalidateDeviceObjects();
 #elif defined(USE_OGL)
+#ifdef XR_PLATFORM_APPLE
+    if (xrmetal::requested())
+        return xrmetal::uiResetBegin();
+#endif
     ImGui_ImplOpenGL3_DestroyDeviceObjects();
 #endif
 }
@@ -111,6 +134,10 @@ void dxImGuiRender::OnDeviceResetEnd()
 #if defined(USE_DX11)
     ImGui_ImplDX11_CreateDeviceObjects();
 #elif defined(USE_OGL)
+#ifdef XR_PLATFORM_APPLE
+    if (xrmetal::requested())
+        return xrmetal::uiResetEnd();
+#endif
     ImGui_ImplOpenGL3_CreateDeviceObjects();
 #endif
 }

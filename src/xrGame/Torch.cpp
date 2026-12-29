@@ -178,6 +178,12 @@ void CTorch::Switch(bool light_on)
     {
         if (light_on && !m_switched_on)
         {
+#ifdef XR_PLATFORM_APPLE
+            // The camera can turn while the lamp is off. Seed the existing
+            // inertial filter from the current view on the rising edge only.
+            if (const auto* camera = pActor->cam_FirstEye())
+                m_prev_hp.set(-camera->yaw, -camera->pitch);
+#endif
             if (m_sounds.FindSoundItem("SndTurnOn", false))
                 m_sounds.PlaySound("SndTurnOn", pActor->Position(), NULL, !!pActor->HUDview());
         }

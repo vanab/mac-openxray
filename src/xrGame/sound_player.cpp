@@ -8,6 +8,10 @@
 
 #include "StdAfx.h"
 #include "sound_player.h"
+#ifdef XR_PLATFORM_APPLE
+#include <charconv>
+#include <string_view>
+#endif
 #include "xrScriptEngine/script_engine.hpp"
 #include "ai/stalker/ai_stalker_space.h"
 #include "ai_space.h"
@@ -182,22 +186,18 @@ void CSoundPlayer::play(
     R_ASSERT(sound_single.m_bone_id != BI_NONE);
 
     sound_single.m_sound = xr_new<ref_sound>();
-    /**
-    sound_single.m_sound->clone	(
-        *(*I).second.second->m_sounds[
-            id == u32(-1)
-            ?
-            (*I).second.second->random(
-                (*I).second.second->m_sounds.size()
-            )
-            :
-            id
-        ],
-        st_Effect,
-        sg_SourceType
-    );
-    **/
-    sound_single.m_sound->clone((*I).second.second->random(id), st_Effect, sg_SourceType);
+#ifdef XR_PLATFORM_APPLE
+    // clone(..., sg_SourceType) also gets the game type from the source.
+    // SoundRender caches the source and supplies its length before scheduling.
+    const auto& name = I->second.second->random(id);
+    if (!sound_single.m_sound->create(name.c_str(), st_Effect, sg_SourceType))
+    {
+        xr_delete(sound_single.m_sound);
+        return;
+    }
+#else
+    sound_single.m_sound->clone(*I->second.second->random(id), st_Effect, sg_SourceType);
+#endif
 
     sound_single.m_sound->_get()->g_object = m_object;
     sound_single.m_sound->_get()->g_userdata = (*I).second.first.m_data;
@@ -234,6 +234,66 @@ IC Fvector CSoundPlayer::compute_sound_point(const CSoundSingle& sound)
     return (l_tMatrix.c);
 }
 
+#ifdef XR_PLATFORM_APPLE
+namespace
+{
+// Match the original prefix.ogg, prefix0.ogg, ..., prefixN.ogg probes.
+// Numbered lines can have gaps. Script IDs follow numeric order.
+void collectVoiceLines(pcstr prefix, u32 count, xr_vector<shared_str>& sounds)
+{
+    bool base = false;
+    xr_vector<u32> indices;
+    const auto collect = [&](pcstr name)
+    {
+        string_path key;
+        strconcat(key, FS.get_path("$game_sounds$")->m_Path, name);
+        FS.for_each_suffix(key, [&](std::string_view suffix)
+        {
+            if (suffix == ".ogg")
+                base = true;
+            if (suffix.size() <= 4 || suffix.substr(suffix.size() - 4) != ".ogg")
+                return;
+            suffix.remove_suffix(4);
+            if (suffix.size() > 1 && suffix.front() == '0')
+                return;
+            u32 id{};
+            const auto end = suffix.data() + suffix.size();
+            const auto result = std::from_chars(suffix.data(), end, id);
+            if (result.ec == std::errc{} && result.ptr == end && id < count)
+                indices.push_back(id);
+        });
+    };
+
+    collect(prefix);
+    string_path lower;
+    xr_strcpy(lower, prefix);
+    xr_strlwr(lower);
+    const bool mixed = std::strcmp(prefix, lower) != 0;
+    if (mixed)
+        collect(lower);
+
+    // Keep FS_Path's exact-case preference for loose files and its fallback
+    // to lower-case archive names. Only mixed-case matches need this check.
+    const auto append = [&](pcstr name)
+    {
+        string_path path;
+        if (!mixed || FS.exist(path, "$game_sounds$", name, ".ogg"))
+            sounds.emplace_back(name);
+    };
+    if (base)
+        append(prefix);
+    std::sort(indices.begin(), indices.end());
+    indices.erase(std::unique(indices.begin(), indices.end()), indices.end());
+    for (u32 id : indices)
+    {
+        string_path name;
+        xr_sprintf(name, "%s%u", prefix, id);
+        append(name);
+    }
+}
+}
+#endif
+
 CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& params)
     : m_last_sound_id(u32(-1))
 {
@@ -241,10 +301,14 @@ CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& p
     m_sounds.clear();
     for (int j = 0, N = _GetItemCount(params.m_sound_prefix.c_str()); j < N; ++j)
     {
-        string_path fn, s, temp;
+        string_path s, temp;
         pstr S = (pstr)&s;
         _GetItem(params.m_sound_prefix.c_str(), j, temp);
         strconcat(sizeof(s), S, params.m_sound_player_prefix.c_str(), temp);
+#ifdef XR_PLATFORM_APPLE
+        collectVoiceLines(S, params.m_max_count, m_sounds);
+#else
+        string_path fn;
         if (FS.exist(fn, "$game_sounds$", S, ".ogg"))
         {
             ref_sound* temp = add(params.m_type, S);
@@ -262,6 +326,7 @@ CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& p
                     m_sounds.push_back(temp);
             }
         }
+#endif
     }
 #ifdef DEBUG
     if (m_sounds.empty())
@@ -271,6 +336,7 @@ CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& p
 
 CSoundPlayer::CSoundCollection::~CSoundCollection()
 {
+#ifndef XR_PLATFORM_APPLE
 #ifdef DEBUG
     xr_vector<ref_sound*>::iterator I = m_sounds.begin();
     xr_vector<ref_sound*>::iterator E = m_sounds.end();
@@ -281,22 +347,23 @@ CSoundPlayer::CSoundCollection::~CSoundCollection()
     }
 #endif
     delete_data(m_sounds);
+#endif
 }
 
-const ref_sound& CSoundPlayer::CSoundCollection::random(u32 id)
+const CSoundPlayer::CSoundCollection::Entry& CSoundPlayer::CSoundCollection::random(u32 id)
 {
     VERIFY(!m_sounds.empty());
 
     if (id != u32(-1) && id < m_sounds.size())
     {
         m_last_sound_id = id;
-        return (*m_sounds[id]);
+        return m_sounds[id];
     }
 
     if (m_sounds.size() <= 2)
     {
         m_last_sound_id = CRandom32::random(m_sounds.size());
-        return (*m_sounds[m_last_sound_id]);
+        return m_sounds[m_last_sound_id];
     }
 
     u32 result;
@@ -306,5 +373,5 @@ const ref_sound& CSoundPlayer::CSoundCollection::random(u32 id)
     } while (result == m_last_sound_id);
 
     m_last_sound_id = result;
-    return *m_sounds[result];
+    return m_sounds[result];
 }

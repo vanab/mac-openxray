@@ -1,0 +1,213 @@
+diff --git a/src/lj_api.c b/src/lj_api.c
+--- a/src/lj_api.c
++++ b/src/lj_api.c
+@@ -1351,6 +1351,24 @@
+       }
+     break;
+   }
++#if defined(__APPLE__) && LJ_TARGET_ARM64
++  case LUA_GCSTEPBATCH:
++    /* Advance by a bounded number of complete incremental steps. A single
++    ** step, including the atomic transition, is never split. Keep the
++    ** collector's debt and the end-of-cycle pause. While a cycle is active,
++    ** allow a quarter MiB of allocations before running automatic steps
++    ** again. This avoids concentrating catch-up work in an NPC callback.
++    */
++    if (data <= 0) break;
++    do {
++      if (lj_gc_step(L) > 0) {
++        res = 1;
++        break;
++      }
++    } while (--data);
++    if (!res) g->gc.threshold = g->gc.total + (256u << 10);
++    break;
++#endif
+   case LUA_GCTIMEOUT:
+     res = gc_step_timeout(L, (uint32_t)data);
+     if (res >= 0) {
+diff --git a/src/lj_dispatch.h b/src/lj_dispatch.h
+--- a/src/lj_dispatch.h
++++ b/src/lj_dispatch.h
+@@ -86,6 +86,13 @@
+ #define GG_LEN_DISP	(GG_LEN_DDISP + GG_LEN_SDISP)
+ 
+ /* Global state, main thread and extra fields are allocated together. */
++/* Apple Silicon: prefetch addresses are hints, never roots or owners. */
++#if defined(__APPLE__) && LJ_TARGET_ARM64 && !defined(LUAJIT_DISABLE_UDATA_PREFETCH)
++#define LJ_UDATA_PREFETCH 1
++#else
++#define LJ_UDATA_PREFETCH 0
++#endif
++
+ typedef struct GG_State {
+   lua_State L;				/* Main thread. */
+   global_State g;			/* Global state. */
+@@ -106,6 +113,12 @@
+ #endif
+   ASMFunction dispatch[GG_LEN_DISP];	/* Instruction dispatch tables. */
+   BCIns bcff[GG_NUM_ASMFF];		/* Bytecode for ASM fast functions. */
++#if LJ_UDATA_PREFETCH
++  /* Keep all fields used by the assembler at their original offsets. */
++  uintptr_t *udhint;
++  MSize udcount, udcap, udpending, udmarkstart;
++  int udnogrow;
++#endif
+ } GG_State;
+ 
+ #define GG_OFS(field)	((int)offsetof(GG_State, field))
+diff --git a/src/lj_gc.c b/src/lj_gc.c
+--- a/src/lj_gc.c
++++ b/src/lj_gc.c
+@@ -129,9 +129,16 @@
+ {
+   GCobj *root = gcref(g->gc.mmudata);
+   GCobj *u = root;
++#if LJ_UDATA_PREFETCH
++  GG_State *gg = G2GG(g);
++  MSize n = gg->udmarkstart + 32, end = gg->udmarkstart + gg->udpending;
++#endif
+   if (u) {
+     do {
+       u = gcnext(u);
++#if LJ_UDATA_PREFETCH
++      if (n < end) __builtin_prefetch((const void *)gg->udhint[n++]);
++#endif
+       makewhite(g, u);  /* Could be from previous GC. */
+       gc_mark(g, u);
+     } while (u != root);
+@@ -142,15 +149,38 @@
+ size_t lj_gc_separateudata(global_State *g, int all)
+ {
+   size_t m = 0;
++#if LJ_UDATA_PREFETCH
++  GG_State *gg = G2GG(g);
++  uintptr_t *hints = gg->udhint;
++  MSize n = gg->udcount, write = n;
++  MSize pending = 0;
++#endif
+   GCRef *p = &mainthread(g)->nextgc;
+   GCobj *o;
+   while ((o = gcref(*p)) != NULL) {
++#if LJ_UDATA_PREFETCH
++    /* Follow the real list, even on a miss. The reverse allocation log
++    ** is only used to issue non-faulting prefetches ahead of this walk.
++    ** Compact matched survivors in place, never over unread hints.
++    */
++    if (n && hints[n-1] == (uintptr_t)o) {
++      --n;
++      if (n >= 48) __builtin_prefetch((const void *)hints[n-48]);
++      if (!iswhite(o) && !all) hints[--write] = (uintptr_t)o;
++    }
++#endif
+     if (!(iswhite(o) || all) || isfinalized(gco2ud(o))) {
+       p = &o->gch.nextgc;  /* Nothing to do. */
+     } else if (!lj_meta_fastg(g, tabref(gco2ud(o)->metatable), MM_gc)) {
+       markfinalized(o);  /* Done, as there's no __gc metamethod. */
+       p = &o->gch.nextgc;
+     } else {  /* Otherwise move userdata to be finalized to mmudata list. */
++#if LJ_UDATA_PREFETCH
++      /* Use spare capacity for hints for the immediately following mark.
++      ** Append in finalizer order, without touching the active log. */
++      if (pending < gg->udcap - gg->udcount)
++        hints[gg->udcount + pending++] = (uintptr_t)o;
++#endif
+       m += sizeudata(gco2ud(o));
+       markfinalized(o);
+       *p = o->gch.nextgc;
+@@ -165,6 +195,13 @@
+       }
+     }
+   }
++#if LJ_UDATA_PREFETCH
++  gg->udpending = pending;
++  gg->udmarkstart = gg->udcount;
++  gg->udcount -= write;
++  if (gg->udcount && write)
++    memmove(hints, hints + write, gg->udcount * sizeof(*hints));
++#endif
+   return m;
+ }
+ 
+@@ -555,6 +592,11 @@
+   /* Add userdata back to the main userdata list and make it white. */
+   setgcrefr(o->gch.nextgc, mainthread(g)->nextgc);
+   setgcref(mainthread(g)->nextgc, o);
++#if LJ_UDATA_PREFETCH
++  /* Finalizers can resurrect userdata. Track the reinserted list head. */
++  if (G2GG(g)->udcount < G2GG(g)->udcap)
++    G2GG(g)->udhint[G2GG(g)->udcount++] = (uintptr_t)o;
++#endif
+   makewhite(g, o);
+   /* Resolve the __gc metamethod. */
+   mo = lj_meta_fastg(g, tabref(gco2ud(o)->metatable), MM_gc);
+@@ -598,6 +640,14 @@
+ void lj_gc_freeall(global_State *g)
+ {
+   MSize i, strmask;
++#if LJ_UDATA_PREFETCH
++  GG_State *gg = G2GG(g);
++  if (gg->udhint) {
++    lj_mem_freevec(g, gg->udhint, gg->udcap, uintptr_t);
++    gg->udhint = NULL;
++    gg->udcount = gg->udcap = 0;
++  }
++#endif
+   /* Free everything, except super-fixed objects (the main thread). */
+   g->gc.currentwhite = LJ_GC_WHITES | LJ_GC_SFIXED;
+   gc_fullsweep(g, &g->gc.root);
+diff --git a/src/lj_udata.c b/src/lj_udata.c
+--- a/src/lj_udata.c
++++ b/src/lj_udata.c
+@@ -9,11 +9,38 @@
+ #include "lj_obj.h"
+ #include "lj_gc.h"
+ #include "lj_udata.h"
++#include "lj_dispatch.h"
++
++#if LJ_UDATA_PREFETCH
++/* Optional per-VM storage, capped at 4 MiB. Do not turn a failed hint
++** allocation into a Lua memory error or retry on every new userdata.
++*/
++static void udata_growhints(global_State *g, GG_State *gg)
++{
++  MSize cap = gg->udcap ? 2*gg->udcap : 256;
++  size_t oldsize = gg->udcap * sizeof(uintptr_t);
++  size_t newsize = cap * sizeof(uintptr_t);
++  void *p = g->allocf(g->allocd, gg->udhint, oldsize, newsize);
++  if (p) {
++    gg->udhint = (uintptr_t *)p;
++    gg->udcap = cap;
++    g->gc.total += newsize - oldsize;
++  }
++  if (!p || cap >= 524288) gg->udnogrow = 1;
++}
++#endif
+ 
+ GCudata *lj_udata_new(lua_State *L, MSize sz, GCtab *env)
+ {
+   GCudata *ud = lj_mem_newt(L, sizeof(GCudata) + sz, GCudata);
+   global_State *g = G(L);
++#if LJ_UDATA_PREFETCH
++  GG_State *gg = G2GG(g);
++  if (LJ_UNLIKELY(gg->udcount == gg->udcap && !gg->udnogrow))
++    udata_growhints(g, gg);
++  if (gg->udcount < gg->udcap)
++    gg->udhint[gg->udcount++] = (uintptr_t)ud;
++#endif
+   newwhite(g, ud);  /* Not finalized. */
+   ud->gct = ~LJ_TUDATA;
+   ud->udtype = UDTYPE_USERDATA;
+diff --git a/src/lua.h b/src/lua.h
+--- a/src/lua.h
++++ b/src/lua.h
+@@ -229,6 +229,9 @@
+ #define LUA_GCSETSTEPMUL	7
+ #define LUA_GCISRUNNING		9
+ #define LUA_GCTIMEOUT		10
++#if defined(__APPLE__) && defined(__aarch64__)
++#define LUA_GCSTEPBATCH		11	/* At most 'data' incremental steps. */
++#endif
+ 
+ LUA_API int (lua_gc) (lua_State *L, int what, int data);
+ 

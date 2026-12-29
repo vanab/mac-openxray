@@ -1,5 +1,8 @@
 #include "stdafx.h"
 #include "GameFont.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "MacFontScale.h"
+#endif
 #pragma hdrstop
 
 #include "xrCDB/ISpatial.h"
@@ -154,7 +157,12 @@ void CStats::Show()
     if (psDeviceFlags.test(rsShowFPS))
     {
         const auto fps = u32(Device.GetStats().fFPS);
+#ifdef XR_PLATFORM_APPLE
+        const float scale = MacFontScale(Device.dwWidth, Device.dwHeight);
+        fpsFont->Out(float(Device.dwWidth) - 40.f * scale, 5.f * scale, "%3d", fps);
+#else
         fpsFont->Out(static_cast<float>(Device.dwWidth - 40), 5, "%3d", fps);
+#endif
         fpsFont->OnRender();
     }
     if (psDeviceFlags.test(rsShowFPSGraph))

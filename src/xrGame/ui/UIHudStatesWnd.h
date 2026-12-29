@@ -71,6 +71,10 @@ private:
 
     bool m_fake_indicators_update{};
     bool m_b_force_update;
+    II_BriefInfo m_item_info;
+    u16 m_item_actor_id{};
+    u16 m_item_id{};
+    u32 m_item_inventory_frame{};
 
     CZoneList hud_zones_list;
 

@@ -8,6 +8,9 @@
 #include "stdafx.h"
 
 #include "x_ray.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "MacBenchmark.h"
+#endif
 
 #include "embedded_resources_management.h"
 
@@ -212,6 +215,21 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array
     if (strstr(commandLine, "-dedicated"))
         GEnv.isDedicatedServer = true;
 
+#ifdef XR_PLATFORM_APPLE
+    MacBenchmark::configure(commandLine);
+    if (!MacBenchmark::hidden)
+        SDL_SetHintWithPriority(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "1", SDL_HINT_OVERRIDE);
+    // Visible rail shows require a distinct, explicit switch. An offscreen
+    // benchmark always takes precedence, even if both options are supplied.
+    if (!MacBenchmark::hidden && std::strstr(commandLine, "-mac_showflight "))
+        MacBenchmark::enabled = MacBenchmark::flight = true;
+    if (MacBenchmark::hidden)
+    {
+        SDL_setenv("ALSOFT_DRIVERS", "null", 1);
+        if (!strstr(commandLine, "-nosplash") || !strstr(commandLine, "-silent_error_mode"))
+            throw std::runtime_error("Benchmark requires -nosplash -silent_error_mode");
+    }
+#endif
     xrDebug::Initialize(commandLine);
     {
         ZoneScopedN("SDL_Init");
@@ -234,11 +252,13 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array
     }
 
     SDL_StopTextInput(); // It's enabled by default for some reason, we don't want it
+#ifndef XR_PLATFORM_APPLE
     const auto& inputTask = TaskManager::AddTask([]
     {
         const bool captureInput = !strstr(Core.Params, "-i");
         pInput = xr_new<CInput>(captureInput);
     });
+#endif
 
     const auto& createSoundDevicesList = TaskManager::AddTask([]
     {
@@ -265,7 +285,12 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array
 
     Device.InitializeImGui();
     Device.FillVideoModes();
+#ifdef XR_PLATFORM_APPLE
+    // SDL creates Cocoa system cursors here. Keep AppKit calls on the main thread.
+    pInput = xr_new<CInput>(!strstr(Core.Params, "-i"));
+#else
     TaskScheduler->Wait(inputTask);
+#endif
     InitConsole();
 
     Engine.Initialize(game, modules);
@@ -274,6 +299,68 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array
     Console->OnDeviceInitialize();
 
     execUserScript();
+#ifdef XR_PLATFORM_APPLE
+    if (std::strstr(Core.Params, "-mac_extreme "))
+    {
+        // rspec_extreme.ltx edits depth of field. Keep the player's preference
+        // across the launcher's automatic quality override, before shader creation.
+        const bool dof = Console->GetBool("r2_dof_enable");
+        Console->Execute("_preset Extreme");
+        if (Console->GetBool("r2_dof_enable") != dof)
+            Console->Execute(dof ? "r2_dof_enable on" : "r2_dof_enable off");
+        const bool far = std::strstr(Core.Params, "-mac_far ");
+        const bool extended = std::strstr(Core.Params, "-mac_extended ");
+        Console->Execute(far || extended ? "rs_vis_distance 1.5" : "rs_vis_distance 1");
+        Console->Execute(far ? "r__geometry_lod 2" : extended ? "r__geometry_lod 1.4" : "r__geometry_lod 1");
+        Console->Execute(far ? "r__detail_radius 100" : extended ? "r__detail_radius 80" : "r__detail_radius 49");
+        Console->Execute(far ? "r__dtex_range 150" : extended ? "r__dtex_range 100" : "r__dtex_range 50");
+        Console->Execute(far ? "r2_sun_far 180" : extended ? "r2_sun_far 160" : "r2_sun_far 100");
+        Console->Execute(far ? "r2_smap_size 4096" : extended ? "r2_smap_size 3072" : "r2_smap_size 2048");
+        Console->Execute("r2_sun on");
+        Console->Execute("r2_sun_quality st_opt_high");
+        Console->Execute(std::strstr(Core.Params, "-mac_noshafts ") ? "r2_sun_shafts st_opt_off" : "r2_sun_shafts st_opt_high");
+        Console->Execute(std::strstr(Core.Params, "-mac_grass ") ? "r2_sun_details on" : "r2_sun_details off");
+        Console->Execute("rs_v_sync off");
+        Console->Execute(std::strstr(Core.Params, "-mac_uncapped ") ? "rs_fps_limit 501" : "rs_fps_limit 60");
+    }
+    if (MacBenchmark::hidden)
+        Console->Execute("rs_always_active on");
+    if (std::strstr(Core.Params, "-mac_counter "))
+        Console->Execute("rs_fps on");
+    else if (std::strstr(Core.Params, "-mac_nocounter "))
+        Console->Execute("rs_fps off");
+
+    if (const char* origin = std::getenv("OPENXRAY_DISPLAY_ORIGIN"))
+    {
+        int x, y;
+        if (std::sscanf(origin, "%d,%d", &x, &y) == 2)
+        {
+            int selected = 0;
+            for (int i = 0; i < SDL_GetNumVideoDisplays(); ++i)
+            {
+                SDL_Rect rect{};
+                if (!SDL_GetDisplayBounds(i, &rect) && rect.x == x && rect.y == y)
+                {
+                    selected = i;
+                    break;
+                }
+            }
+            SDL_DisplayMode screen{};
+            if (!SDL_GetCurrentDisplayMode(selected, &screen))
+            {
+                psDeviceMode.Monitor = selected;
+                const bool windowed = std::strstr(Core.Params, "-mac_window ");
+                psDeviceMode.Width = windowed ? std::min(1280, screen.w) : screen.w;
+                psDeviceMode.Height = windowed ? std::min(720, screen.h) : screen.h;
+                psDeviceMode.RefreshRate = screen.refresh_rate;
+                psDeviceMode.WindowStyle = windowed ? rsWindowed : rsFullscreenBorderless;
+                if (!MacBenchmark::hidden)
+                    SDL_SetWindowPosition(Device.m_sdlWnd, SDL_WINDOWPOS_CENTERED_DISPLAY(selected), SDL_WINDOWPOS_CENTERED_DISPLAY(selected));
+                Msg("* Mac display %d: %dx%d @ %d Hz", selected, screen.w, screen.h, screen.refresh_rate);
+            }
+        }
+    }
+#endif
     InitializeDiscord();
 
     TaskScheduler->Wait(createSoundDevicesList);
@@ -367,10 +454,48 @@ CApplication::~CApplication()
 int CApplication::Run()
 {
     HideSplash();
+#ifdef XR_PLATFORM_APPLE
+    Msg("* Mac render resolution %ux%u", Device.dwWidth, Device.dwHeight);
+#endif
     Device.Run();
 
+#ifdef XR_PLATFORM_APPLE
+    const bool showFlight = MacBenchmark::flight && !MacBenchmark::hidden;
+    if (showFlight)
+    {
+        const bool windowed = std::strstr(Core.Params, "-mac_window ") != nullptr;
+        SDL_ShowCursor(windowed ? SDL_ENABLE : SDL_DISABLE);
+        SDL_AddEventWatch([](void*, SDL_Event* e) -> int
+        {
+            if (e->type == SDL_KEYDOWN && e->key.keysym.scancode == SDL_SCANCODE_ESCAPE)
+            {
+                SDL_Event quit{};
+                quit.type = SDL_QUIT;
+                SDL_PushEvent(&quit);
+            }
+            return 1;
+        }, nullptr);
+    }
+    bool reportedFlight = false;
+#endif
     while (!SDL_QuitRequested()) // SDL_PumpEvents is here
     {
+#ifdef XR_PLATFORM_APPLE
+        if (showFlight)
+        {
+            const Uint32 flags = SDL_GetWindowFlags(Device.m_sdlWnd);
+            if (SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_ESCAPE])
+                break;
+            if (!reportedFlight && (flags & SDL_WINDOW_INPUT_FOCUS))
+            {
+                reportedFlight = true;
+                Msg("* Mac visible flight display %d, fullscreen %d, focus 1",
+                    SDL_GetWindowDisplayIndex(Device.m_sdlWnd), !!(flags & SDL_WINDOW_FULLSCREEN));
+            }
+            if (reportedFlight && !(flags & SDL_WINDOW_INPUT_FOCUS))
+                break;
+        }
+#endif
         FrameMarkStart(FRAME_MARK_APPLICATION_RUN);
         bool canCallActivate = false;
         bool shouldActivate = false;

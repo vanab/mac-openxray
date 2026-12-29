@@ -1,4 +1,7 @@
 #include "stdafx.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "MetalDriver.h"
+#endif
 
 #include "Layers/xrRender/dxRenderFactory.h"
 #include "Layers/xrRender/dxUIRender.h"
@@ -27,6 +30,10 @@ public:
         {
             return false;
         }
+#ifdef XR_PLATFORM_APPLE
+        if (xrmetal::requested())
+            return xrmetal::supported();
+#endif
         return xrRender_test_hw();
     }
 
@@ -41,7 +48,12 @@ public:
 #else
             //modes.emplace_back(RENDERER_R2_MODE, 2);
             //modes.emplace_back(RENDERER_R2_5_MODE, 3);
-            modes.emplace_back(RENDERER_R3_MODE, 4);
+#ifdef XR_PLATFORM_APPLE
+            if (xrmetal::requested())
+                modes.emplace_back(RENDERER_R4_MODE, 5);
+            else
+#endif
+                modes.emplace_back(RENDERER_R3_MODE, 4);
             //modes.emplace_back(RENDERER_R4_MODE, 5);
 #endif
         }

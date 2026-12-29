@@ -46,6 +46,13 @@ void CDetailManager::hw_Load_Geom()
     // Analyze batch-size
     hw_BatchSize = (u32(HW.Caps.geometry.dwRegisters) - c_hdr) / c_size;
     clamp<size_t>(hw_BatchSize, 0, 64);
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    // Each batch uses 16-bit indices relative to the first vertex of its model.
+    hw_BatchSize = macBatchCapacity();
+    for (const CDetail* object : objects)
+        if (object->number_vertices)
+            hw_BatchSize = std::min(hw_BatchSize, size_t(65536) / object->number_vertices);
+#endif
     Msg("* [DETAILS] VertexConsts(%u), Batch(%zu)", u32(HW.Caps.geometry.dwRegisters), hw_BatchSize);
 
     // Pre-process objects

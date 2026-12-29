@@ -146,28 +146,38 @@ private:
 #   endif
 #endif // DEBUG
 
-#ifdef XR_PLATFORM_WEB
-    static inline u32 stencil_enable = u32(-1);
-    static inline u32 stencil_func = u32(-1);
-    static inline u32 stencil_ref = u32(-1);
-    static inline u32 stencil_mask = u32(-1);
-    static inline u32 stencil_writemask = u32(-1);
-    static inline u32 stencil_fail = u32(-1);
-    static inline u32 stencil_pass = u32(-1);
-    static inline u32 stencil_zfail = u32(-1);
-    static inline u32 colorwrite_mask = u32(-1);
-    static inline u32 fill_mode = u32(-1);
-    static inline u32 cull_mode = u32(-1);
-    static inline u32 z_enable = u32(-1);
-    static inline u32 z_func = u32(-1);
-    static inline u32 depth_write_mask = u32(-1);
-    static inline u32 blend_enable = u32(-1);
-    static inline u32 blend_src = u32(-1);
-    static inline u32 blend_dst = u32(-1);
-    static inline u32 blend_src_alpha = u32(-1);
-    static inline u32 blend_dst_alpha = u32(-1);
-    static inline u32 blend_op = u32(-1);
-    static inline u32 blend_op_alpha = u32(-1);
+// All OpenGL command lists use the same physical GL context. The
+// pipeline state cache must also follow that context across sun cascades.
+#if defined(XR_PLATFORM_WEB) || (defined(USE_OGL) && defined(XR_PLATFORM_APPLE))
+#   ifdef XR_PLATFORM_APPLE
+    // Worker threads invalidate their own command lists while the main GL
+    // context is rendering. Only that context may update its cached state.
+#       define XR_GL_STATE static inline thread_local
+#   else
+#       define XR_GL_STATE static inline
+#   endif
+    XR_GL_STATE u32 stencil_enable = u32(-1);
+    XR_GL_STATE u32 stencil_func = u32(-1);
+    XR_GL_STATE u32 stencil_ref = u32(-1);
+    XR_GL_STATE u32 stencil_mask = u32(-1);
+    XR_GL_STATE u32 stencil_writemask = u32(-1);
+    XR_GL_STATE u32 stencil_fail = u32(-1);
+    XR_GL_STATE u32 stencil_pass = u32(-1);
+    XR_GL_STATE u32 stencil_zfail = u32(-1);
+    XR_GL_STATE u32 colorwrite_mask = u32(-1);
+    XR_GL_STATE u32 fill_mode = u32(-1);
+    XR_GL_STATE u32 cull_mode = u32(-1);
+    XR_GL_STATE u32 z_enable = u32(-1);
+    XR_GL_STATE u32 z_func = u32(-1);
+    XR_GL_STATE u32 depth_write_mask = u32(-1);
+    XR_GL_STATE u32 blend_enable = u32(-1);
+    XR_GL_STATE u32 blend_src = u32(-1);
+    XR_GL_STATE u32 blend_dst = u32(-1);
+    XR_GL_STATE u32 blend_src_alpha = u32(-1);
+    XR_GL_STATE u32 blend_dst_alpha = u32(-1);
+    XR_GL_STATE u32 blend_op = u32(-1);
+    XR_GL_STATE u32 blend_op_alpha = u32(-1);
+#   undef XR_GL_STATE
 #else
     u32 stencil_enable;
     u32 stencil_func;
@@ -295,6 +305,16 @@ public:
     u32 curr_rt_height{};
 
     IC void set_pass_targets(const ref_rt& mrt0, const ref_rt& mrt1, const ref_rt& mrt2, const ref_rt& zb);
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    void inheritShadowTargets(const CBackend& source)
+    {
+        pFB = source.pFB;
+        std::copy_n(source.pRT, std::size(pRT), pRT);
+        pZB = source.pZB;
+        curr_rt_width = source.curr_rt_width;
+        curr_rt_height = source.curr_rt_height;
+    }
+#endif
 
 #if defined(USE_DX11)
     IC void set_RT(ID3DRenderTargetView* RT, u32 ID = 0);
@@ -450,7 +470,7 @@ public:
                         u32 _zfail = D3DSTENCILOP_KEEP);
     IC void set_Z(u32 _enable);
     IC void set_ZFunc(u32 _func);
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || (defined(USE_OGL) && defined(XR_PLATFORM_APPLE))
     IC void set_DepthWrite(u32 _enable);
     IC void set_Blend(u32 _enable, u32 _src, u32 _dst, u32 _srcAlpha, u32 _dstAlpha, u32 _op, u32 _opAlpha);
 #endif

@@ -6,6 +6,11 @@
 #include "FBasicVisual.h"
 #include "SkeletonCustom.h"
 #include "FLOD.h"
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+#   include "xrCore/FMesh.hpp"
+#   include "FProgressive.h"
+#   include "FTreeVisual.h"
+#endif
 
 extern ENGINE_API float psHUD_FOV;
 
@@ -21,6 +26,10 @@ ICF float calcLOD(float ssa /*fDistSq*/, float /*R*/)
     return _sqrt(clampr((ssa - r_ssaGLOD_end) / (r_ssaGLOD_start - r_ssaGLOD_end), 0.f, 1.f));
 }
 
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+#   include "Layers/xrRenderGL/MacShadowBatches.inl"
+#endif
+
 template <class T>
 bool cmp_ssa(const T &lhs, const T &rhs)
 {
@@ -31,9 +40,14 @@ bool cmp_ssa(const T &lhs, const T &rhs)
 template <typename T>
 bool cmp_pass(const T& left, const T& right)
 {
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    // The map already groups by pass. Equal SSAs must compare false both ways.
+    return left->second.ssa > right->second.ssa;
+#else
     if (left->first->equal(*right->first))
         return false;
     return left->second.ssa >= right->second.ssa;
+#endif
 }
 
 void R_dsgraph_structure::render_graph(u32 _priority)
@@ -65,7 +79,21 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                 mapNormalItems& items = it->second;
                 items.ssa = 0;
 
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+                if (o.phase == CRender::PHASE_SMAP && _priority == 0 && drawMacStaticBatch(cmd_list, items, true))
+                {
+                    items.clear();
+                    continue;
+                }
+#endif
                 std::sort(items.begin(), items.end(), cmp_ssa<_NormalItem>);
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+                if (o.phase == CRender::PHASE_NORMAL && _priority == 0 && drawMacStaticBatch(cmd_list, items, false))
+                {
+                    items.clear();
+                    continue;
+                }
+#endif
                 for (const auto& item : items)
                 {
                     const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);

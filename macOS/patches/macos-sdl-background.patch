@@ -1,0 +1,13 @@
+diff --git a/src/video/cocoa/SDL_cocoaevents.m b/src/video/cocoa/SDL_cocoaevents.m
+--- a/src/video/cocoa/SDL_cocoaevents.m
++++ b/src/video/cocoa/SDL_cocoaevents.m
+@@ -491,7 +491,8 @@
+          * a nib we should use. If not, then manually create the basic
+          * menus we meed.
+          */
+-        if ([NSApp mainMenu] == nil) {
++        /* A background check or offscreen run has no shortcuts to update. */
++        if ([NSApp mainMenu] == nil && !SDL_GetHintBoolean(SDL_HINT_MAC_BACKGROUND_APP, SDL_FALSE)) {
+             bool nibLoaded;
+
+             nibLoaded = LoadMainMenuNibIfAvailable();

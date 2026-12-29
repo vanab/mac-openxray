@@ -14,7 +14,13 @@ enum
 #else
 enum
 {
+#ifdef XR_PLATFORM_APPLE
+    // A previous frame can still reference this storage after the stream
+    // wraps. Only non-overlapping appends are safe to map unsynchronized.
+    LOCKFLAGS_FLUSH  = GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT,
+#else
     LOCKFLAGS_FLUSH  = GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT | GL_MAP_INVALIDATE_BUFFER_BIT,
+#endif
     LOCKFLAGS_APPEND = GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT, // TODO: Implement buffer object appending using glBufferSubData
 };
 #endif
@@ -37,7 +43,13 @@ u32 GetDeclLength(const VertexElement* decl)
 static HRESULT CreateBuffer(GLuint* pBuffer, const void* pData, u32 dataSize, bool bDynamic, bool bIndexBuffer)
 {
     const GLenum usage = bDynamic ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW;
+#ifdef XR_PLATFORM_APPLE
+    // GL_ELEMENT_ARRAY_BUFFER belongs to the current VAO. Use a neutral
+    // target for creation, just as for updates and size queries.
+    const GLenum target = GL_COPY_WRITE_BUFFER;
+#else
     const GLenum target = bIndexBuffer ? GL_ELEMENT_ARRAY_BUFFER : GL_ARRAY_BUFFER;
+#endif
 
     glGenBuffers(1, pBuffer);
 #ifdef XR_PLATFORM_WEB
@@ -196,7 +208,7 @@ void SetGLVertexPointer(SDeclaration* decl, u32 baseOffset)
     SetVertexDeclaration(decl->dcl_code.data(), baseOffset);
 }
 
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
 namespace
 {
 struct VertexArrayKey
@@ -232,7 +244,12 @@ void ForgetVertexArraysIf(Predicate&& shouldForget)
         if (shouldForget(it->first))
         {
             if (g_boundVertexArray == it->second)
+            {
                 g_boundVertexArray = 0;
+#ifdef XR_PLATFORM_APPLE
+                g_boundDeclaration = nullptr;
+#endif
+            }
             glDeleteVertexArrays(1, &it->second);
             it = vertexArrays.erase(it);
         }
@@ -344,7 +361,7 @@ void VertexStagingBuffer::Destroy()
 
     if (m_DeviceBuffer)
     {
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
         ForgetVertexArrays(m_DeviceBuffer);
 #endif
         glDeleteBuffers(1, &m_DeviceBuffer);
@@ -439,7 +456,7 @@ void IndexStagingBuffer::Destroy()
 
     if (m_DeviceBuffer)
     {
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
         ForgetVertexArrays(m_DeviceBuffer);
 #endif
         glDeleteBuffers(1, &m_DeviceBuffer);
@@ -464,7 +481,7 @@ size_t IndexStagingBuffer::GetVideoMemoryUsage() const
         return 0;
 
     GLint bufferSize;
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
     glBindBuffer(GL_COPY_READ_BUFFER, m_DeviceBuffer);
     CHK_GL(glGetBufferParameteriv(GL_COPY_READ_BUFFER, GL_BUFFER_SIZE, &bufferSize));
 #else
@@ -495,8 +512,10 @@ void VertexStreamBuffer::Destroy()
     if (m_DeviceBuffer == 0)
         return;
 
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
     ForgetVertexArrays(m_DeviceBuffer);
+#endif
+#ifdef XR_PLATFORM_WEB
     streamVertexBuffers.erase(std::find(streamVertexBuffers.begin(), streamVertexBuffers.end(), m_DeviceBuffer));
 #endif
     glDeleteBuffers(1, &m_DeviceBuffer);
@@ -577,14 +596,14 @@ void IndexStreamBuffer::Destroy()
     if (m_DeviceBuffer == 0)
         return;
 
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
     ForgetVertexArrays(m_DeviceBuffer);
 #endif
     glDeleteBuffers(1, &m_DeviceBuffer);
     m_DeviceBuffer = 0;
 }
 
-#ifdef XR_PLATFORM_WEB
+#if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
 constexpr GLenum INDEX_UPLOAD_TARGET = GL_COPY_WRITE_BUFFER;
 #else
 constexpr GLenum INDEX_UPLOAD_TARGET = GL_ELEMENT_ARRAY_BUFFER;

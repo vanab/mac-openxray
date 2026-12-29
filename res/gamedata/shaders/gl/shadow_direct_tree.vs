@@ -2,6 +2,11 @@
 #include "iostructs\v_tree_shadow.h"
 
 uniform float3x4		m_xform;
+#ifdef XR_MAC_TREE_INSTANCES
+// The first instance and ordinary draws use the original model transform.
+// Each additional tree needs just three rows in the depth-only pass.
+uniform float4 mac_tree_rows[63 * 3];
+#endif
 uniform float3x4		m_xform_v;
 uniform float4 			consts; 	// {1/quant,1/quant,???,???}
 uniform float4 			c_scale,c_bias,wind,wave;
@@ -21,11 +26,16 @@ v2p_shadow_direct _main ( v_shadow_direct I )
 #endif	//	USE_AREF
 	
 
-	// Transform to world coords
-	float3 	pos	= mul		(m_xform , I.P);
-
-	// 
-	float 	base 	= m_xform[3][1];			// take base height from matrix
+    float3x4 transform = m_xform;
+#ifdef XR_MAC_TREE_INSTANCES
+    if (gl_InstanceID > 0)
+    {
+        int row = (gl_InstanceID - 1) * 3;
+        transform = transpose(mat3x4(mac_tree_rows[row], mac_tree_rows[row + 1], mac_tree_rows[row + 2]));
+    }
+#endif
+    float3 pos = mul(transform, I.P);
+    float base = transform[3][1];
 	float 	dp		= calc_cyclic  (wave.w+dot(pos,float3(wave)));
 	float 	H 		= pos.y - base;			// height of vertex (scaled, rotated, etc.)
 	float 	inten 	= H * dp;			// intensity

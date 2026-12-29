@@ -90,6 +90,10 @@ public:
     ref_texture t_noise[TEX_jitter_count];
     GLuint t_noise_surf_mipped;
     ref_texture t_noise_mipped;
+#ifdef XR_PLATFORM_APPLE
+    GLuint t_mac_ao_surf{};
+    ref_texture t_mac_ao;
+#endif
 
     ref_texture t_base;
 private:
@@ -282,7 +286,7 @@ public:
     void accum_direct_f(CBackend& cmd_list, u32 sub_phase);
     void accum_direct_lum(CBackend& cmd_list);
     void accum_direct_blend(CBackend& cmd_list);
-    void accum_direct_volumetric(u32 sub_phase, const u32 Offset, const Fmatrix& mShadow);
+    void accum_direct_volumetric(CBackend& cmd_list, u32 sub_phase, const u32 Offset, const Fmatrix& mShadow, u32 indexOffset);
     void accum_point(CBackend& cmd_list, light* L);
     void accum_spot(CBackend& cmd_list, light* L);
     void accum_reflected(CBackend& cmd_list, light* L);

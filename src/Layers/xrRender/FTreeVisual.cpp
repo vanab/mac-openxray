@@ -134,11 +134,46 @@ struct FTreeVisual_setup
     }
 };
 
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+void FTreeVisual::macInstanceRows(Fvector4* rows, const Fmatrix& view) const
+{
+    const auto write = [](Fvector4* dst, const Fmatrix& m)
+    {
+        dst[0].set(m._11, m._21, m._31, m._41);
+        dst[1].set(m._12, m._22, m._32, m._42);
+        dst[2].set(m._13, m._23, m._33, m._43);
+    };
+    Fmatrix eye;
+    eye.mul_43(view, xform);
+    write(rows, xform);
+    write(rows + 3, eye);
+    const float s = ps_r__Tree_SBC * 1.3333f;
+    rows[6].set(s * c_scale.hemi, s * c_bias.hemi, s * c_scale.sun, s * c_bias.sun);
+}
+#endif
+
 void FTreeVisual::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
 {
     static FTreeVisual_setup tvs;
     if (tvs.dwFrame != Device.dwFrame)
         tvs.calculate();
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    static const shared_str litName("mac_tree_lit");
+    // Ordinary draws still use slot zero if the pass cannot be batched.
+    if (!use_fast_geo)
+    {
+        if (auto rows = cmd_list.get_c(litName))
+        {
+            Fvector4 data[7];
+            macInstanceRows(data, cmd_list.get_xform_view());
+            cmd_list.set_ca(&*rows, 0, data, 7);
+            cmd_list.tree.set_consts(tvs.scale, tvs.scale, 0, 0);
+            cmd_list.tree.set_wave(tvs.wave);
+            cmd_list.tree.set_wind(tvs.wind);
+            return;
+        }
+    }
+#endif
 // setup constants
 #if RENDER != R_R1
     Fmatrix xform_v;

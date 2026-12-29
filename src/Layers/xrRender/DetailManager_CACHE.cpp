@@ -1,5 +1,8 @@
 #include "stdafx.h"
 #include "DetailManager.h"
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+#include <dispatch/dispatch.h>
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -57,6 +60,11 @@ void CDetailManager::cache_Task(int gx, int gz, Slot* D)
     // Unpacking
     u32 old_type = D->type;
     D->type = stPending;
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    // Recycled slots must never expose pointers from the previous location.
+    D->frame = 0;
+    D->vis.clear();
+#endif
     D->sx = sx;
     D->sz = sz;
 
@@ -67,8 +75,13 @@ void CDetailManager::cache_Task(int gx, int gz, Slot* D)
     for (u32 i = 0; i < dm_obj_in_slot; i++)
     {
         D->G[i].id = DS.r_id(i);
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        for (auto& visible : D->G[i].r_items)
+            visible.clear();
+#else
         for (u32 clr = 0; clr < D->G[i].items.size(); clr++)
             poolSI.destroy(D->G[i].items[clr]);
+#endif
         D->G[i].items.clear();
     }
 
@@ -103,6 +116,56 @@ void CDetailManager::cache_Update(int v_x, int v_z, Fvector& view)
     ZoneScoped;
 
     bool bNeedMegaUpdate = (cache_cx != v_x) || (cache_cz != v_z);
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    // Keep the addresses held by cache_level1 stable. Remap only the
+    // slot pointers, assigning a recycled slot once even on diagonal jumps.
+    (void)view;
+    const int side = static_cast<int>(dm_cache_line);
+    const int dx = v_x - cache_cx;
+    const int dz = cache_cz - v_z;
+    if (dx || dz)
+    {
+        const bool full = std::abs(dx) >= side || std::abs(dz) >= side;
+        if (!full)
+        {
+            const int x0 = dx < 0 ? dx + side : dx;
+            const int z0 = dz < 0 ? dz + side : dz;
+            xr_vector<Slot*> moved(dm_cache_size);
+            for (int z = 0; z < side; ++z)
+            {
+                auto** row = cache[(z + z0) % side];
+                std::rotate_copy(row, row + x0, row + side, moved.begin() + z * side);
+            }
+            for (int z = 0; z < side; ++z)
+                std::copy_n(moved.begin() + z * side, side, cache[z]);
+        }
+        cache_cx = v_x;
+        cache_cz = v_z;
+        for (int z = 0; z < side; ++z)
+            for (int x = 0; x < side; ++x)
+                if (full || x + dx < 0 || x + dx >= side || z + dz < 0 || z + dz >= side)
+                    cache_Task(x, z, cache[z][x]);
+    }
+
+    // At a radius of 100 m, moving just one cell can expose 101 tiles.
+    // Finish them before rendering instead of limiting the whole grid to
+    // seven tiles per frame. The task list stays immutable until the join.
+    if (!cache_task.empty())
+    {
+        // The initial queue can be full even if the camera starts at (0, 0).
+        bNeedMegaUpdate = true;
+        constexpr size_t batch = 32;
+        dispatch_apply_f((cache_task.size() + batch - 1) / batch, DISPATCH_APPLY_AUTO,
+            this, [](void* context, size_t index)
+            {
+                auto* manager = static_cast<CDetailManager*>(context);
+                const auto end = std::min<size_t>(manager->cache_task.size(), (index + 1) * batch);
+                for (size_t i = index * batch; i < end; ++i)
+                    manager->cache_Decompress(manager->cache_task[i]);
+            });
+        cache_task.clear();
+    }
+#else
     // ***** Cache shift
     while (cache_cx != v_x)
     {
@@ -228,6 +291,7 @@ void CDetailManager::cache_Update(int v_x, int v_z, Fvector& view)
             }
         }
     }
+#endif
 
     if (bNeedMegaUpdate)
     {

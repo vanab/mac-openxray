@@ -85,8 +85,14 @@ void CDetailManager::cache_Decompress(Slot* S)
     Fvector bC, bD;
     D.vis.box.get_CD(bC, bD);
 
-    xrc.box_query(CDB::OPT_FULL_TEST, g_pGameLevel->ObjectSpace.GetStaticModel(), bC, bD);
-    const auto triCount = xrc.r_count();
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    // A collision query mutates the collider's result list.
+    static thread_local xrXRC detailQuery("detail placement");
+#else
+    auto& detailQuery = xrc;
+#endif
+    detailQuery.box_query(CDB::OPT_FULL_TEST, g_pGameLevel->ObjectSpace.GetStaticModel(), bC, bD);
+    const auto triCount = detailQuery.r_count();
     CDB::TRI* tris = g_pGameLevel->ObjectSpace.GetStaticTris();
     Fvector* verts = g_pGameLevel->ObjectSpace.GetStaticVerts();
 
@@ -114,6 +120,12 @@ void CDetailManager::cache_Decompress(Slot* S)
     CRandom r_jitter(0x12071980 ^ p_rnd);
     CRandom r_yaw(0x12071980 ^ p_rnd);
     CRandom r_scale(0x12071980 ^ p_rnd);
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    // Keep wave selection independent of worker order and the gameplay RNG.
+    CRandom wave((u32(D.sx) * 1664525u) ^ (u32(D.sz) * 1013904223u) ^ 0x12071980u);
+#else
+    auto& wave = ::Random;
+#endif
 
     // Prepare to actual-bounds-calculations
     Fbox Bounds;
@@ -173,8 +185,6 @@ void CDetailManager::cache_Decompress(Slot* S)
 #endif
 
             CDetail* Dobj = objects[DS.r_id(index)];
-            SlotItem* ItemP = poolSI.create();
-            SlotItem& Item = *ItemP;
 
             // Position (XZ)
             float rx = (float(x) / float(d_size)) * dm_slot_size + D.vis.box.vMin.x;
@@ -195,7 +205,7 @@ void CDetailManager::cache_Decompress(Slot* S)
             float r_u, r_v, r_range;
             for (size_t tid = 0; tid < triCount; tid++)
             {
-                CDB::TRI& T = tris[xrc.r_begin()[tid].id];
+                CDB::TRI& T = tris[detailQuery.r_begin()[tid].id];
                 SGameMtl* mtl = GMLib.GetMaterialByIdx(T.material);
                 if (mtl->Flags.test(SGameMtl::flPassable))
                     continue;
@@ -214,6 +224,16 @@ void CDetailManager::cache_Decompress(Slot* S)
             if (y < D.vis.box.vMin.y)
                 continue;
             Item_P.y = y;
+
+            // Failed projections do not allocate an instance.
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+            auto& items = D.G[index].items;
+            items.emplace_back();
+            SlotItem& Item = items.back();
+#else
+            SlotItem* ItemP = poolSI.create();
+            SlotItem& Item = *ItemP;
+#endif
 
 // Angles and scale
 #ifndef DBG_SWITCHOFF_RANDOMIZE
@@ -282,7 +302,7 @@ gray255[3]						=	255.f*float(c_pal->a3)/15.f;
                     Item.vis_ID = 0;
                 else
                 {
-                    if (::Random.randI(0, 3) == 0)
+                    if (wave.randI(0, 3) == 0)
                         Item.vis_ID = 2; // Second wave
                     else
                         Item.vis_ID = 1; // First wave
@@ -291,8 +311,9 @@ gray255[3]						=	255.f*float(c_pal->a3)/15.f;
 #else
             Item.vis_ID = 0;
 #endif
-            // Save it
+#if !defined(XR_PLATFORM_APPLE) || !defined(USE_OGL)
             D.G[index].items.emplace_back(ItemP);
+#endif
         }
     }
 

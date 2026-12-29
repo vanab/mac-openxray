@@ -193,7 +193,7 @@ SDeclaration::~SDeclaration()
         _RELEASE(iLayout->second);
     }
 #elif defined(USE_OGL)
-#   ifdef XR_PLATFORM_WEB
+#   if defined(XR_PLATFORM_WEB) || defined(XR_PLATFORM_APPLE)
     ForgetVertexArrays(this);
 #   endif
     glDeleteVertexArrays(1, &dcl);

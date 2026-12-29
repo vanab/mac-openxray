@@ -246,6 +246,9 @@ public:
         u32 msaa_hybrid : 1; // DX10.0 main path with DX10.1 A-test msaa allowed
         u32 msaa_opt : 1; // DX10.1 path
         u32 gbuffer_opt : 1;
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        u32 mac_ssao_taps : 1;
+#endif
         u32 dx11_sm4_1 : 1; // DX10.1 path
         u32 msaa_alphatest : 2; //	A-test mode
         u32 msaa_samples : 4;
@@ -374,7 +377,14 @@ public:
     // HW-occlusion culling
     u32 occq_begin(u32& ID) { return HWOCC.occq_begin(ID); }
     void occq_end(u32& ID) { HWOCC.occq_end(ID); }
-    auto occq_get(u32& ID) { return HWOCC.occq_get(ID); }
+    auto occq_get(u32& ID)
+    {
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        return HWOCC.occq_get(ID, false);
+#else
+        return HWOCC.occq_get(ID);
+#endif
+    }
 
     ICF void apply_object(CBackend& cmd_list, IRenderable* O)
     {

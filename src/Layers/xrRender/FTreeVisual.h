@@ -27,6 +27,10 @@ public:
     virtual void Copy(dxRender_Visual* pFrom);
     virtual void Release();
 
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    const Fmatrix& shadowTransform() const { return xform; }
+    void macInstanceRows(Fvector4* rows, const Fmatrix& view) const;
+#endif
     FTreeVisual(void);
     virtual ~FTreeVisual(void);
 };
@@ -58,6 +62,13 @@ private:
     u32 last_lod;
 
 public:
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    const FSlideWindow& shadowRange(float lod)
+    {
+        last_lod = iFloor((1.f - lod) * float(pSWI->count - 1) + 0.5f);
+        return pSWI->sw[last_lod];
+    }
+#endif
     FTreeVisual_PM(void);
     virtual ~FTreeVisual_PM(void);
 

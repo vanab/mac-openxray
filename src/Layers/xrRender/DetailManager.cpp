@@ -204,7 +204,12 @@ void CDetailManager::Load()
 
     // Initialize 'vis' and 'cache'
     for (u32 i = 0; i < 3; ++i)
+    {
         m_visibles[i].resize(objects.size());
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        macPreviousLists[i].resize(objects.size());
+#endif
+    }
     cache_Initialize();
 
     // Make dither matrix
@@ -256,6 +261,17 @@ void CDetailManager::Unload()
     m_visibles[0].clear();
     m_visibles[1].clear();
     m_visibles[2].clear();
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    for (auto& wind : macPreviousLists)
+        wind.clear();
+    macDetailRows.clear();
+    macPreviousRows.clear();
+    for (auto& cache : macLightSlots)
+    {
+        cache.valid = false;
+        cache.slots.clear();
+    }
+#endif
     FS.r_close(dtFS);
 }
 
@@ -266,8 +282,13 @@ void CDetailManager::UpdateVisibleM()
     ZoneScoped;
 
     for (int i = 0; i != 3; ++i)
+    {
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+        macPreviousLists[i].swap(m_visibles[i]);
+#endif
         for (auto& vis : m_visibles[i])
             vis.clear();
+    }
 
     CFrustum View;
     View.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
@@ -310,7 +331,7 @@ void CDetailManager::UpdateVisibleM()
                 //    _mm_prefetch((char*)*MS.slots[_i+1], _MM_HINT_T1);
 
                 // if slot empty - continue
-                if (S.empty)
+                if (S.empty || S.type == stPending)
                 {
                     continue;
                 }
@@ -356,9 +377,13 @@ void CDetailManager::UpdateVisibleM()
                         float R = objects[sp.id]->bv_sphere.R;
                         float Rq_drcp = R * R * dist_sq_rcp; // reordered expression for 'ssa' calc
 
-                        for(auto& siIT : sp.items)
+                        for (auto& plant : sp.items)
                         {
-                            SlotItem& Item = *siIT;
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+                            SlotItem& Item = plant;
+#else
+                            SlotItem& Item = *plant;
+#endif
                             float scale = Item.scale_calculated = Item.scale * alpha_i;
                             float ssa = scale * scale * Rq_drcp;
                             if (ssa < r_ssaDISCARD)
@@ -369,7 +394,7 @@ void CDetailManager::UpdateVisibleM()
                             if (ssa > r_ssaCHEAP)
                                 vis_id = Item.vis_ID;
 
-                            sp.r_items[vis_id].push_back(siIT);
+                            sp.r_items[vis_id].push_back(&Item);
 
                             // 2 visible[vis_id][sp.id].push_back(&Item);
                         }
@@ -396,6 +421,10 @@ void CDetailManager::UpdateVisibleM()
             }
         }
     }
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL)
+    if (UseVS())
+        packMacDetails();
+#endif
     RImplementation.BasicStats.DetailVisibility.End();
 }
 

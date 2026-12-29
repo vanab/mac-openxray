@@ -1,4 +1,7 @@
 #include "stdafx.h"
+#ifdef XR_PLATFORM_APPLE
+#   include "xrEngine/MacBenchmark.h"
+#endif
 
 #include "r2_R_sun_support.h"
 
@@ -59,6 +62,9 @@ void render_rain::init()
 
     if (!o.active)
         return;
+#ifdef XR_PLATFORM_APPLE
+    if (MacBenchmark::flight) MacBenchmark::wet = true;
+#endif
 
     o.mt_calc_enabled = RImplementation.o.mt_calculate;
     o.mt_draw_enabled = RImplementation.o.mt_render;

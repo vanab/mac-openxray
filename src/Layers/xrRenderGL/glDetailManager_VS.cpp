@@ -3,6 +3,9 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 #include "Layers/xrRender/BufferUtils.h"
+#ifdef XR_PLATFORM_APPLE
+#include "MetalDriver.h"
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -11,6 +14,119 @@ namespace detail_manager
 extern const int quant;
 //extern const int c_hdr;
 }
+
+#ifdef XR_PLATFORM_APPLE
+#include "MacGrassRows.h"
+
+u32 CDetailManager::macBatchCapacity()
+{
+    // Keep room for transforms, animation and any other vertex uniforms.
+    // The fallback matches the original 256-register shader.
+    GLint components = 0;
+    CHK_GL(glGetIntegerv(GL_MAX_VERTEX_UNIFORM_COMPONENTS, &components));
+    return components >= 4096 ? 192 : 61;
+}
+
+void CDetailManager::packMacDetails()
+{
+    // Called by UpdateVisibleM on the detail worker. Render waits for that
+    // task before reading the same immutable rows in every shadow pass.
+    for (auto& cache : macLightSlots)
+        cache.valid = false;
+    macPreviousRows.swap(macDetailRows);
+    macDetailRows.clear();
+    for (unsigned wind = 0; wind != 3; ++wind)
+        for (size_t id = 0; id < m_visibles[wind].size(); ++id)
+        {
+            auto& current = m_visibles[wind][id];
+            if (current.empty())
+                continue;
+            const auto& previous = macPreviousLists[wind][id];
+            Fvector center, extent;
+            objects[id]->bv_bb.get_CD(center, extent);
+            for (u32 i = 0; i < current.size(); ++i)
+            {
+                auto& slot = current[i];
+                slot.rowOffset = static_cast<u32>(macDetailRows.size());
+                slot.rowCount = static_cast<u32>(slot.items->size()) * 4;
+                const auto index = slot.items->previousIndex;
+                slot.items->previousIndex = i;
+                // A slot that left the view might have a stale index into a
+                // different list. Reuse only the immediately preceding pack
+                // of the very same wind group, model and unchanged list.
+                if (index < previous.size())
+                {
+                    const auto& old = previous[index];
+                    if (old.items == slot.items && old.rowCount == slot.rowCount)
+                    {
+                        slot.modelBounds = old.modelBounds;
+                        slot.windHeight = old.windHeight;
+                        const auto* start = macPreviousRows.data() + old.rowOffset;
+                        macDetailRows.insert(macDetailRows.end(), start, start + old.rowCount);
+                        continue;
+                    }
+                }
+                slot.modelBounds.invalidate();
+                slot.windHeight = 0.f;
+                macDetailRows.resize(slot.rowOffset + slot.rowCount);
+                auto* rows = macDetailRows.data() + slot.rowOffset;
+                for (const auto* instance : *slot.items)
+                {
+                    const auto& m = instance->mRotY;
+                    const float scale = instance->scale_calculated;
+                    const float sun = instance->c_sun;
+                    rows[0].set(m._11 * scale, m._21 * scale, m._31 * scale, m._41);
+                    rows[1].set(m._12 * scale, m._22 * scale, m._32 * scale, m._42);
+                    rows[2].set(m._13 * scale, m._23 * scale, m._33 * scale, m._43);
+                    rows[3].set(sun, sun, sun, instance->c_hemi);
+                    // Bound exactly the transforms consumed by the detail shader.
+                    // The slot's original sphere can span several unrelated models.
+                    const auto extend = [&](const Fvector4& row, float& lo, float& hi)
+                    {
+                        const float c = row.x * center.x + row.y * center.y + row.z * center.z;
+                        const float radius = std::abs(row.x) * extent.x + std::abs(row.y) * extent.y +
+                            std::abs(row.z) * extent.z;
+                        lo = std::min(lo, row.w + c - radius);
+                        hi = std::max(hi, row.w + c + radius);
+                        return std::abs(c) + radius;
+                    };
+                    auto& box = slot.modelBounds;
+                    extend(rows[0], box.vMin.x, box.vMax.x);
+                    const float height = extend(rows[1], box.vMin.y, box.vMax.y);
+                    slot.windHeight = std::max(slot.windHeight, height);
+                    extend(rows[2], box.vMin.z, box.vMax.z);
+                    rows += 4;
+                }
+            }
+        }
+}
+
+static bool macDetailCasts(const CDetailManager::VisibleItems& slot, const CFrustum& face,
+    const Fsphere& light, const Fvector4& wind, bool animated)
+{
+    if (!slot.rowCount)
+        return false;
+
+    // deffer_detail_w_flat.vs offsets XZ by height * wind * cycle * fraction.
+    // |cycle| <= 1, |fraction| <= 2 (signed 16-bit vertex data divided by 16384).
+    const float sway = animated ? slot.windHeight * 2.001f : 0.f;
+    Fvector padding;
+    padding.set(.04f + std::abs(wind.x) * sway, .04f, .04f + std::abs(wind.z) * sway);
+    auto box = slot.modelBounds;
+    box.vMin.sub(padding);
+    box.vMax.add(padding);
+    auto mask = face.getMask();
+    if (face.testAABB(&box.vMin.x, mask) == fcvNone)
+        return false;
+
+    // Keep boundary casters in both neighbouring projections.
+    Fvector closest;
+    closest.x = std::clamp(light.P.x, box.vMin.x, box.vMax.x);
+    closest.y = std::clamp(light.P.y, box.vMin.y, box.vMax.y);
+    closest.z = std::clamp(light.P.z, box.vMin.z, box.vMax.z);
+    return light.P.distance_to_sqr(closest) <= _sqr(light.R + .15f);
+}
+#endif
 
 void CDetailManager::hw_Load_Shaders()
 {
@@ -100,7 +216,12 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, 
     u32 vOffset = 0;
     u32 iOffset = 0;
 
+#ifdef XR_PLATFORM_APPLE
+    const auto& visibleSlots = m_visibles[var_id];
+    const auto& list = bounds ? macLightSlots[var_id].select(visibleSlots, *bounds) : visibleSlots;
+#else
     vis_list& list = m_visibles [var_id];
+#endif
 
     const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
     Fvector c_sun, c_ambient, c_hemi;
@@ -109,16 +230,45 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, 
     c_ambient.set(desc.ambient.x, desc.ambient.y, desc.ambient.z);
     c_hemi.set(desc.hemi_color.x, desc.hemi_color.y, desc.hemi_color.z);
 
+#ifdef XR_PLATFORM_APPLE
+    static_assert(sizeof(Fvector4) == 4 * sizeof(float));
+    // Only shadow views need scratch space for non-contiguous visible runs.
+    static thread_local xr_vector<Fvector4> rows;
+    CFrustum shadowPlanes;
+    MacSidePlanes sides;
+    const bool shadowPass = bounds != nullptr || cmd_list.xforms.m_wvp._44 == 1.f;
+    if (shadowPass)
+    {
+        shadowPlanes.CreateFromMatrix(cmd_list.xforms.m_wvp, FRUSTUM_P_LRTB);
+        if (!bounds)
+            sides.load(shadowPlanes);
+    }
+#endif
+    // A point light uses six different projections. Reject whole slots
+    // outside this face before setting up the shader or packing instances.
+    // Leave room for swaying blades and keep objects crossing a face edge.
+    const auto contributes = [&](const VisibleItems& visible)
+    {
+#ifndef XR_PLATFORM_APPLE
+        if (!visible.intersects(bounds))
+            return false;
+#else
+        // Only the sphere test is common. Frustum, wind and caster bounds
+        // are evaluated again for every projection.
+        if (shadowPass && !sides.test(shadowPlanes, visible.sphere->P, visible.sphere->R + 1.f))
+            return false;
+        if (bounds)
+            return macDetailCasts(visible, shadowPlanes, *bounds, wind, lod_id == 0);
+#endif
+        return true;
+    };
     // Iterate
     for (u32 O = 0; O < objects.size(); O++)
     {
         CDetail& Object = *objects [O];
-        xr_vector<VisibleItems>& vis = list [O];
-        const bool hasVisible = std::any_of(vis.begin(), vis.end(), [bounds](const VisibleItems& visible)
-        {
-            return visible.intersects(bounds);
-        });
-        if (hasVisible)
+        const auto& vis = list[O];
+        const auto first = std::find_if(vis.begin(), vis.end(), contributes);
+        if (first != vis.end())
         {
             for (u32 iPass = 0; iPass < Object.shader->E[lod_id]->passes.size(); ++iPass)
             {
@@ -135,8 +285,54 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, 
                 cmd_list.set_c(strXForm, Device.mFullTransform);
 
                 ref_constant constArray = cmd_list.get_c(strArray);
-                VERIFY(constArray);
+#ifdef XR_PLATFORM_APPLE
+                const bool useTable = xrmetal::hasDetailRows();
+                if (useTable)
+                {
+                    auto* geometry = hw_Geom._get();
+                    BindMacGeometry(&*geometry->dcl, geometry->vb, geometry->ib, geometry->vb_stride);
+                }
+                else
+                {
+                    VERIFY(constArray);
+                }
+                // A custom mesh may hit the 16-bit index limit before a full group fits.
+                const bool canRepeat = useTable && hw_BatchSize >= xrmetal::detailGroupSize;
+                const u32 capacity = (canRepeat ? xrmetal::detailCapacity : static_cast<u32>(hw_BatchSize)) * 4;
+                if (shadowPass && rows.size() < capacity)
+                    rows.resize(capacity);
+                const auto submit = [&](const Fvector4* data, u32 count)
+                {
+                    const u32 instances = count / 4;
+                    const u32 vertices = instances * Object.number_vertices;
+                    RImplementation.BasicStats.DetailCount += instances;
+                    if (useTable)
+                    {
+                        cmd_list.stat.render.calls += xrmetal::drawDetails(
+                            iOffset, vOffset, Object.number_indices, instances, data, hw_BatchSize);
+                        cmd_list.stat.render.verts += vertices;
+                        cmd_list.stat.render.polys += instances * Object.number_indices / 3;
+                    }
+                    else
+                    {
+                        cmd_list.set_ca(&*constArray, 0, data, count);
+                        cmd_list.Render(D3DPT_TRIANGLELIST, vOffset, 0, vertices, iOffset,
+                            instances * Object.number_indices / 3);
+                    }
+                    cmd_list.stat.r.s_details.add(vertices);
+                };
+                if (!shadowPass)
+                {
+                    // In the main view all slots of this model are consecutive.
+                    const u32 end = vis.back().rowOffset + vis.back().rowCount;
+                    for (u32 offset = first->rowOffset; offset < end; offset += capacity)
+                        submit(macDetailRows.data() + offset, std::min(capacity, end - offset));
+                    continue;
+                }
 
+                submitMacRows(first, vis.end(), contributes, macDetailRows.data(), rows.data(), capacity, submit);
+#else
+                VERIFY(constArray);
                 //u32			c_base				= x_array->vs.index;
                 //Fvector4*	c_storage			= RCache.get_ConstantCache_Vertex().get_array_f().access(c_base);
                 // TODO: OGL: Implement a constants buffer.
@@ -153,9 +349,10 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, 
 
                 u32 dwBatch = 0;
 
-                for (const auto& visible : vis)
+                for (auto it = first; it != vis.end(); ++it)
                 {
-                    if (!visible.intersects(bounds))
+                    const auto& visible = *it;
+                    if (it != first && !contributes(visible))
                         continue;
 
                     for (auto& instance : *visible.items)
@@ -212,6 +409,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, 
                     cmd_list.Render(D3DPT_TRIANGLELIST, vOffset, 0, dwCNT_verts, iOffset, dwCNT_prims);
                     cmd_list.stat.r.s_details.add(dwCNT_verts);
                 }
+#endif
             }
         }
         vOffset += hw_BatchSize * Object.number_vertices;

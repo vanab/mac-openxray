@@ -51,7 +51,8 @@ to be implemented. the first `nub' variables are assumed to have findex < 0.
 #define _ODE_LCP_H_
 
 
-void dSolveLCP (int n, dReal *A, dReal *x, dReal *b, dReal *w,
+// False means the solver stopped early. The partial result is not a valid impulse.
+bool dSolveLCP (int n, dReal *A, dReal *x, dReal *b, dReal *w,
 		int nub, dReal *lo, dReal *hi, int *findex);
 
 

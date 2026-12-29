@@ -7,6 +7,11 @@
 
 #include "FHierrarhyVisual.h"
 #include "xrCore/FMesh.hpp"
+#ifdef XR_PLATFORM_APPLE
+#   include "xrCore/Animation/Bone.hpp"
+#   include "MacFace.h"
+#   include "MacFaceMesh.inl"
+#endif
 #ifdef _EDITOR
 #include "Include/xrAPI/xrAPI.h"
 #endif
@@ -72,7 +77,14 @@ void FHierrarhyVisual::Load(const char* N, IReader* data, u32 dwFlags)
                     if (strext(short_name))
                         *strext(short_name) = 0;
                     strconcat(sizeof(name_load), name_load, short_name, ":", xr_itoa(count, num, 10));
-                    children.push_back((dxRender_Visual*)RImplementation.model_CreateChild(name_load, O));
+                    IReader* stream = O;
+#ifdef XR_PLATFORM_APPLE
+                    auto copy = MacFace::prepare(*O, *OBJ);
+                    IReader adjusted(copy.data(), copy.size());
+                    if (!copy.empty())
+                        stream = &adjusted;
+#endif
+                    children.push_back((dxRender_Visual*)RImplementation.model_CreateChild(name_load, stream));
                     O->close();
                     O = OBJ->open_chunk(count);
                 }

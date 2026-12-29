@@ -308,7 +308,11 @@ void D3DXRenderBase::End()
 #endif
 
     // we're done with rendering
+#if defined(XR_PLATFORM_APPLE) && defined(USE_OGL) && RENDER != R_R1
+    cleanup_contexts(true);
+#else
     cleanup_contexts();
+#endif
 
     HW.EndScene();
     HW.Present();

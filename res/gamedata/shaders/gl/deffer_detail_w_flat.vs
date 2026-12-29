@@ -7,14 +7,26 @@ uniform float4 		dir2D;
 //uniform float4 		array	[200] : register(c12);
 //tbuffer DetailsData
 //{
+#if defined(XR_METAL_DETAIL_ROWS) && defined(XR_MAC_DETAIL_BATCH)
+layout(std430, set = 1, binding = 2) readonly buffer XRDetailRows
+{
+    vec4 array[];
+};
+#elif defined(XR_MAC_DETAIL_BATCH)
+    uniform float4 array[XR_MAC_DETAIL_BATCH * 4];
+#else
 	uniform float4 		array[61*4];
+#endif
 //}
 
 v2p_flat 	_main (v_detail v)
 {
 	v2p_flat 		O;
 	// index
-	int 	i 	= int(v.misc.w);
+    int i = int(v.misc.w);
+#if defined(XR_METAL_DETAIL_ROWS) && defined(XR_MAC_DETAIL_BATCH)
+    i += gl_InstanceID * (XR_METAL_DETAIL_ROWS * 4);
+#endif
 	float4  m0 	= array[i+0];
 	float4  m1 	= array[i+1];
 	float4  m2 	= array[i+2];

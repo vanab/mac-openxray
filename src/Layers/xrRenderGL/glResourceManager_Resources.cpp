@@ -46,11 +46,15 @@ SDeclaration* CResourceManager::_CreateDecl(const D3DVERTEXELEMENT9* dcl)
     }
 
     SDeclaration* D = v_declarations.emplace_back(xr_new<SDeclaration>());
-    glGenVertexArrays(1, &D->dcl);
-
     u32 dcl_size = GetDeclLength(dcl) + 1;
     D->dcl_code.assign(dcl, dcl + dcl_size);
+#ifdef XR_PLATFORM_APPLE
+    // The first draw creates a VAO with the concrete vertex and index buffers.
+    D->dcl = 0;
+#else
+    glGenVertexArrays(1, &D->dcl);
     ConvertVertexDeclaration(dcl, D);
+#endif
     D->dwFlags |= xr_resource_flagged::RF_REGISTERED;
 
     return D;

@@ -114,6 +114,9 @@ void R_constant_table::merge(R_constant_table* T)
 #ifdef USE_OGL
             dL.location = sL.location;
             dL.program = sL.program;
+#ifdef XR_PLATFORM_APPLE
+            dL.macSingle = sL.macSingle;
+#endif
 #endif // USE_OGL
         }
     }

@@ -189,7 +189,11 @@ CLocatorAPI::~CLocatorAPI()
 const CLocatorAPI::file* CLocatorAPI::RegisterExternal(pcstr name)
 {
     struct stat buffer;
+#ifdef XR_PLATFORM_APPLE
+    if (stat(MacSavePath::disk(name).c_str(), &buffer) == -1)
+#else
     if (stat(name, &buffer) == -1)
+#endif
         return nullptr;
     return Register(name, size_t(-1), 0, 0, buffer.st_size, buffer.st_size, u32(buffer.st_mtime));
 }
@@ -199,7 +203,7 @@ const CLocatorAPI::file* CLocatorAPI::Register(
 {
     ZoneScoped;
 
-    string256 temp_file_name;
+    string_path temp_file_name;
     xr_strcpy(temp_file_name, sizeof temp_file_name, name);
     xr_fs_strlwr(temp_file_name);
 
@@ -373,6 +377,7 @@ IReader* open_chunk(int fd, u32 ID, pcstr archiveName, size_t archiveSize, bool 
                 if (!result && shouldDecrypt)
                 {
                     // Let's try to decode with RU key
+                    g_trivial_encryptor.encode(src_data, dwSize, src_data); // rollback
                     g_trivial_encryptor.decode(src_data, dwSize, src_data, trivial_encryptor::key_flag::russian);
                     result = _decompressLZ(&dest, &dest_sz, src_data, dwSize, archiveSize);
                 }
@@ -765,9 +770,24 @@ bool CLocatorAPI::Recurse(pcstr path)
 #elif defined(XR_PLATFORM_POSIX)
         xr_strcpy(findData.name, globbuf.gl_pathv[handle - done]);
         struct stat fi;
-        stat(findData.name, &fi);
+        if (stat(findData.name, &fi) != 0)
+        {
+            --done;
+            continue;
+        }
         findData.size = fi.st_size;
 #   ifdef XR_PLATFORM_APPLE
+        if (S_ISREG(fi.st_mode) && MacSavePath::leaf(findData.name) != std::string_view::npos)
+        {
+            std::string logical(findData.name);
+            if (!MacSavePath::convert(logical, false) || logical.size() >= sizeof(findData.name))
+            {
+                // Do not expose an unrepresentable filename under a lossy alias.
+                --done;
+                continue;
+            }
+            xr_strcpy(findData.name, logical.c_str());
+        }
         findData.time_access = fi.st_atimespec.tv_sec;
         findData.time_create = fi.st_ctimespec.tv_sec;
         findData.time_write = fi.st_mtimespec.tv_sec;
@@ -1156,7 +1176,11 @@ FileStatus CLocatorAPI::exist(pcstr fn, FSType fsType /*= FSType::Virtual*/)
     if ((fsType | FSType::External) == FSType::External)
     {
         struct stat buffer;
+#ifdef XR_PLATFORM_APPLE
+        return FileStatus(stat(MacSavePath::disk(fn).c_str(), &buffer) == 0, true);
+#else
         return FileStatus(stat(fn, &buffer) == 0, true);
+#endif
     }
     return FileStatus(false, false);
 }
@@ -1434,6 +1458,14 @@ template <typename T> void CLocatorAPI::file_from_cache(T*& R, pstr fname, const
         check_cached_files(fname, fname_size, desc, source_name);
 #endif // DEBUG
 
+#ifdef XR_PLATFORM_APPLE
+    if (MacSavePath::leaf(fname) != std::string_view::npos)
+    {
+        auto native = MacSavePath::disk(fname);
+        file_from_cache_impl(R, native.data(), desc);
+        return;
+    }
+#endif
     file_from_cache_impl(R, fname, desc);
 }
 
@@ -1720,7 +1752,12 @@ void CLocatorAPI::w_close(IWriter*& S)
             Register(fname, VFS_STANDARD_FILE, 0, 0, st.st_size, st.st_size, (u32)st.st_mtime);
 #elif defined(XR_PLATFORM_POSIX)
             struct stat st;
+#   ifdef XR_PLATFORM_APPLE
+            if (::stat(MacSavePath::disk(fname).c_str(), &st) != 0)
+                return;
+#   else
             ::stat(fname, &st);
+#   endif
             Register(fname, VFS_STANDARD_FILE, 0, 0, st.st_size, st.st_size, (u32)st.st_mtime);
 #else
 #   error Select or add implementation for your platform
@@ -1806,7 +1843,12 @@ void CLocatorAPI::file_delete(pcstr path, pcstr nm)
     if (I != m_files.end())
     {
         // remove file
+#ifdef XR_PLATFORM_APPLE
+        if (xr_unlink(MacSavePath::disk(I->name).c_str()) && errno != ENOENT)
+            return;
+#else
         xr_unlink(I->name);
+#endif
         auto str = pstr(I->name);
         xr_free(str);
         m_files.erase(I);
