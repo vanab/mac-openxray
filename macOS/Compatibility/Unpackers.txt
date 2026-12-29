@@ -1,0 +1,16 @@
+Offline GOG import helpers
+
+OpenXRay invokes these tools as separate processes. It does not execute Windows installers.
+No retail game archives are included.
+
+innoextract 1.9 by Daniel Scharrer (Zlib licence)
+This is a modified build with the CMake and Boost compatibility patches listed in GOG-sources.txt.
+It uses Boost 1.92.0 and liblzma from XZ Utils 5.8.3. The licence texts are included here.
+
+unar from MacPaw XADMaster 1.10.8 and UniversalDetector 1.1 (LGPL 2.1 or later)
+The Xcode project selects libc++ in place of libstdc++ for contemporary macOS.
+The executable identifies itself as v1.10.7. The source archive is tagged v1.10.8.
+
+Corresponding archives, hashes and patch URLs are listed in GOG-sources.txt.
+The macOS port includes scripts/gog-dependencies.sh to reproduce both helpers.
+The tools may also be run independently of OpenXRay.

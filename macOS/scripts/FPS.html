@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Тесты FPS · OpenXRay</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#121515;color:#f1f4f2;font:16px/1.47 -apple-system,BlinkMacSystemFont,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1060px;margin:auto;padding:clamp(18px,4vw,52px)}
+header,nav,.row,.legend{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+header span{color:#d3bd8b;font-size:12px;letter-spacing:.14em;font-weight:650;text-transform:uppercase}
+h1{font-size:clamp(27px,4vw,42px);line-height:1.14;margin:.45em 0 .3em;letter-spacing:-.03em}
+p,small{color:#bcc6c4;margin:.45em 0}
+a{color:#eed7a7;text-underline-offset:3px}
+nav{justify-content:flex-start;margin:24px 0 18px;gap:8px}
+button{overflow-wrap:anywhere;border:1px solid #ffffff28;border-radius:22px;color:#eee;font:inherit;background:#2b2f2f;cursor:pointer;padding:7px 15px}
+button[aria-pressed=true], button:hover{background:#eed7a7;color:#212323}
+dl{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+dt{color:#b9c4c2;font-size:14px}
+dd{font-weight:570;letter-spacing:-.024em;margin:0;font-size:clamp(23px,3vw,32px)}
+figure{margin:20px 0;padding:clamp(14px,2vw,25px);background:#1b2020;border-radius:16px;border:1px solid #333a37}
+.legend{font-size:14px;color:#bbc5c1}
+.legend strong{color:#dce9e0}
+.graph{position:relative;margin-top:14px}
+svg{width:100%;display:block;overflow:visible}
+text{font:14px -apple-system,sans-serif;fill:#adb9b3}
+input[type=range]{position:absolute;inset:0 0 0 5.91%;width:94.09%;height:100%;margin:0;cursor:crosshair;opacity:0;touch-action:pan-y}
+.graph:focus-within{outline:2px solid #eed7a7;outline-offset:3px}
+output{display:block;min-height:1.7em;margin-top:12px;color:#e3e9e6}
+#cpu{color:#c4cfc8;font-size:14px;min-height:1.7em}
+.note{font-size:14px;max-width:79ch}
+@media(max-width:620px){dl{grid-template-columns:repeat(2,1fr)}text{font-size:22px}.legend{gap:4px}.row{gap:8px}}
+#message{color:#ffcfac;font-size:14px}
+#load{margin-top:1.2em;padding-top:1.2em;border-top:1px solid #ffffff24}
+#load p{margin-top:.6em}
+#choose{font-weight:550}
+[hidden]{display:none!important}
+</style>
+<main>
+<header><span>OpenXRay</span><a id="compare" hidden href="../Comparison/index.html">Сравнить освещение</a></header>
+<h1 id="heading">Время кадра</h1>
+<div id="settings" hidden>
+<p>Чистое небо · Болота · Apple M2 Max · 2268 × 1474 · Extreme · дальность на максимуме · тени 4096²</p>
+<p>Включены объёмные лучи и тени травы. Лимит 60 FPS. Каждый тест длится минуту.</p>
+</div>
+<p id="custom" hidden></p>
+<nav id="scenes" aria-label="Выбор теста"></nav>
+<section id="results" hidden>
+<dl>
+<div><dt>Средний FPS</dt><dd id="fps"></dd></div>
+<div><dt>Медиана, мс</dt><dd id="median"></dd></div>
+<div><dt>p95, мс</dt><dd id="p95"></dd></div>
+<div><dt>p99, мс</dt><dd id="p99"></dd></div>
+</dl>
+<figure>
+<div class="legend"><strong>Время кадра, мс</strong><span style="color:#8adac8">● Медиана</span><span style="color:#f1c076">● p95</span><span>┄ 16,67 мс для 60 FPS</span></div>
+<div class="graph">
+<svg id="plot" viewBox="0 0 880 270" role="img" aria-label="Медиана и 95-й процентиль времени кадра по секундам"></svg>
+<input type="range" id="sec" min="0" max="59" step="1" value="0" aria-label="Секунда теста">
+</div>
+<output id="detail" for="sec"></output>
+<div id="cpu"></div>
+<small>Перемещайте указатель по графику или выбирайте секунду стрелками.</small>
+</figure>
+<div class="row"><div id="count"></div><a id="file" download>Скачать CSV</a></div>
+<p class="note">Чем меньше время кадра и его колебания, тем плавнее движение. 95% кадров занимают время p95 или меньше. Масштаб вертикальной оси подбирается для каждого прогона.</p>
+<p class="note" id="method">Загрузка CPU и доля игры оценены за 10 секунд относительно всех 12 ядер. Возможен сдвиг по времени на несколько секунд. Тест идёт в скрытом окне с выводом на отдельную поверхность 3024 × 1964. Замеры относятся к этому сохранению и не включают вывод на рабочий стол macOS.</p>
+</section>
+<section id="load">
+<input type="file" accept=".csv,text/csv" id="pick" hidden>
+<button type="button" id="choose">Открыть свой CSV…</button>
+<p class="note">Выберите отчёт фонового теста или перетащите его сюда. График строится на вашем Mac. Файл остаётся на устройстве.</p>
+<div id="message" role="status"></div>
+</section>
+</main>
+<script>
+
+const runs = [];
+const bundled = runs.length;
+const byId = id => document.getElementById(id);
+const fmt = n => n.toFixed(2).replace('.', ',');
+const range = byId('sec');
+let run;
+
+function stats(times) {
+    if (!times.length) return null;
+    const ordered = times.slice().sort((a, b) => a - b);
+    const n = times.length;
+    const q = p => ordered[Math.ceil(n * p / 100) - 1];
+    return {
+        n, fps: 1000 * n / times.reduce((a, b) => a + b, 0),
+        median: q(50), p95: q(95), p99: q(99),
+        over: ordered.filter(v => v > 20).length, peak: ordered[n - 1]
+    };
+}
+
+function parseCSV(text, name) {
+    const lines = text.trim().split(/\r?\n/);
+    if (lines[0] !== 'frame,update,render' || lines.length < 2 || lines.length > 500001)
+        throw Error('Выберите CSV фонового теста OpenXRay с колонками frame, update и render.');
+    const times = [];
+    let elapsed = 0;
+    for (let i = 1; i < lines.length; ++i) {
+        const parts = lines[i].split(',');
+        const columns = parts.map(Number);
+        if (parts.length !== 3 || parts.some(c => !c.trim()) ||
+            columns.some(n => !Number.isFinite(n) || n < 0) || columns[0] < 0.00001)
+            throw Error('Ошибка во времени кадра в строке ' + (i + 1) + '.');
+        times.push(columns[0]);
+        elapsed += columns[0];
+    }
+    if (elapsed > 310000) throw Error('Выберите отчёт одного теста длительностью до 300 секунд.');
+    const count = Math.max(1, Math.round(elapsed / 1000));
+    const seconds = Array.from({length: count}, () => []);
+    let t = 0;
+    for (const ms of times) {
+        seconds[Math.min(count - 1, Math.floor((t + ms / 2) / 1000))].push(ms);
+        t += ms;
+    }
+    return {title: name, total: stats(times), bins: seconds.map(stats), usage: [], duration: elapsed / 1000};
+}
+
+function x(i) { return 52 + 828 * (i + 0.5) / run.bins.length; }
+
+function select(index) {
+    run = runs[index];
+    const custom = index >= bundled;
+    const n = run.bins.length;
+    byId('results').hidden = false;
+    byId('settings').hidden = byId('method').hidden = byId('file').hidden = custom;
+    byId('custom').hidden = !custom;
+    byId('heading').textContent = custom ? 'Время кадра' : 'Время кадра на Болотах';
+    if (custom) byId('custom').textContent = 'Отчёт OpenXRay · ' + fmt(run.duration) + ' с';
+    else byId('file').href = run.file;
+    range.max = String(n - 1);
+    range.value = String(Math.min(n - 1, Number(range.value)));
+    Array.from(byId('scenes').children).forEach((btn, i) => btn.setAttribute('aria-pressed', String(i === index)));
+    for (const key of ['median', 'fps', 'p95', 'p99']) byId(key).textContent = fmt(run.total[key]);
+    byId('count').textContent = 'Дольше 20 мс · ' + run.total.over + ' из ' + run.total.n + ' кадров. Максимум ' + fmt(run.total.peak) + ' мс.';
+    const data = run.bins.filter(Boolean);
+    const low = Math.min(12, Math.floor(Math.min(...data.map(b => b.median)) / 4) * 4);
+    const high = Math.max(20, Math.ceil(Math.max(...data.map(b => b.p95)) / 4) * 4);
+    const y = v => 12 + 219 * (high - v) / (high - low);
+    let html = '';
+    for (let i = 0; i <= 4; i++) {
+        const val = low + (high - low) * i / 4, h = y(val);
+        html += '<text x="0" y="' + (h + 5) + '">' + val + '</text><path d="M52 ' + h + ' H880" stroke="#364140"/>';
+    }
+    const ticks = Math.min(n, 6);
+    for (let i = 0; i < ticks; i++) {
+        const t = Math.round(i * n / ticks);
+        html += '<text x="' + (52 + 828 * t / n) + '" y="262" text-anchor="middle">' + t + ' с</text>';
+    }
+    html += '<text x="880" y="262" text-anchor="end">' + n + ' с</text><path d="M52 ' + y(1000 / 60) + ' H880" stroke="#d6d8ce" stroke-dasharray="6 5"/>';
+    for (const [key, color] of [['p95', '#f1c076'], ['median', '#8adac8']]) {
+        let path = '';
+        run.bins.forEach((s, i) => {
+            if (!s) return;
+            path += (run.bins[i - 1] ? 'L' : 'M') + x(i) + ' ' + y(s[key]) + ' ';
+            if (!run.bins[i - 1] && !run.bins[i + 1])
+                html += '<circle cx="' + x(i) + '" cy="' + y(s[key]) + '" r="3" fill="' + color + '"/>';
+        });
+        html += '<path d="' + path + '" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linejoin="round"/>';
+    }
+    byId('plot').innerHTML = html + '<line id="marker" y1="5" y2="236" stroke="#fff" stroke-opacity=".8"/>';
+    detail();
+}
+
+function detail() {
+    const i = Number(range.value), bin = run.bins[i];
+    for (const key of ['x1', 'x2']) byId('marker').setAttribute(key, x(i));
+    const label = i + '–' + (i + 1) + ' с  ·  ' + (bin ?
+        fmt(bin.fps) + ' FPS  ·  медиана ' + fmt(bin.median) + ' мс  ·  p95 ' + fmt(bin.p95) + ' мс' :
+        'Нет замеров в этом интервале');
+    byId('detail').textContent = label;
+    const block = Math.floor(i / 10), cpu = run.usage[block];
+    byId('cpu').hidden = !cpu;
+    if (cpu) byId('cpu').textContent = (block * 10) + '–' + (block * 10 + 10) + ' с  ·  CPU занят на ' +
+        cpu.total + '%  ·  игра использует около ' + cpu.game.toFixed(1).replace('.', ',') + '% суммарного времени 12 ядер';
+    range.setAttribute('aria-valuetext', label);
+}
+
+function addButton(item, index) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = item.title;
+    button.onclick = () => select(index);
+    byId('scenes').append(button);
+}
+
+async function loadFile(file) {
+    if (!file) return;
+    try {
+        if (!/\.csv$/i.test(file.name) || file.size > 16 * 1024 * 1024)
+            throw Error('Подходит CSV размером до 16 МБ.');
+        const item = parseCSV(await file.text(), file.name);
+        runs[bundled] = item;
+        const previous = byId('scenes').children[bundled];
+        if (previous) previous.textContent = item.title;
+        else addButton(item, bundled);
+        select(bundled);
+        byId('message').textContent = '';
+    } catch (error) {
+        byId('message').textContent = error.message;
+    }
+}
+
+runs.forEach(addButton);
+range.oninput = detail;
+range.onpointermove = event => {
+    if (event.pointerType !== 'mouse') return;
+    const fraction = Math.max(0, Math.min(1, event.offsetX / range.clientWidth));
+    range.value = String(Math.min(run.bins.length - 1, Math.floor(run.bins.length * fraction)));
+    detail();
+};
+byId('choose').onclick = () => byId('pick').click();
+byId('pick').onchange = event => {
+    loadFile(event.target.files[0]);
+    event.target.value = '';
+};
+document.ondragover = event => event.preventDefault();
+document.ondrop = event => {
+    event.preventDefault();
+    loadFile(event.dataTransfer.files[0]);
+};
+if (bundled) {
+    byId('compare').hidden = false;
+    select(0);
+}
+</script>
+</html>

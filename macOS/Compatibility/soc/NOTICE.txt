@@ -1,0 +1,7 @@
+Classic Shadow of Chernobyl support for OpenXRay on macOS
+Adapted from contributions to OpenXRay under its MIT license (Licenses/OpenXRay.txt).
+Engine, PDA, tasks and archive compatibility by legendvp1
+https://github.com/OpenXRay/xray-16/pull/2220 (e1ef10f6bfe50c010ccd770ff68ebdc0ac3fec16)
+Main menu and config directory adaptation based on TmLev's implementation
+https://github.com/OpenXRay/xray-16/pull/2132 (a6df2a2e330ab8c20f8ed48ebe6b9f02a18ffcc6)
+The original games and their data are not part of this application.

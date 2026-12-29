@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Пролёты по Зоне · Clear Sky · OpenXRay</title>
+<style>/* CSS */</style>
+</head>
+<body>
+<main>
+    <header>
+        <div class="brand">OpenXRay <span>Clear Sky 1.5.10</span></div>
+        <nav aria-label="Разделы отчёта"><a href="#matrix">Карты</a><a href="#climate">Погода</a><a href="#rerun" id="rerun-link" hidden>Повторы</a><a href="#movies" id="movie-link" hidden>Видео</a><a href="#methods">Методика</a><a href="summary.csv" download>Сводка CSV</a></nav>
+    </header>
+    <noscript>Для просмотра интерактивного отчёта включите JavaScript или откройте <a href="summary.csv">сводку CSV</a>.</noscript>
+    <section class="lead" aria-labelledby="heading">
+        <div>
+            <p class="meta" id="platform"></p>
+            <h1 id="heading">Пролёты по Зоне</h1>
+            <p id="setup"></p>
+            <dl class="facts" id="facts"></dl>
+            <a id="diagnostics" hidden href="diagnostics/index.html">Что влияет на FPS →</a>
+        </div>
+        <button id="slowest" type="button"></button>
+    </section>
+    <section id="matrix" aria-labelledby="matrix-title">
+        <div class="bar">
+            <h2 id="matrix-title">Карта и погода</h2>
+            <div class="tabs" role="group" aria-label="Фильтр по результату">
+                <button data-group="all" aria-pressed="true">Все</button>
+                <button data-group="slow" aria-pressed="false">Есть замеры &lt; 55 FPS</button>
+                <button data-group="busy" aria-pressed="false">Высокая нагрузка CPU</button>
+            </div>
+            <input type="search" id="search" aria-label="Название или код уровня" placeholder="Найти карту">
+        </div>
+        <div class="bar secondary">
+            <label>Показатель <select id="metric">
+                <option value="fps">Средний FPS</option>
+                <option value="low1">1% low, FPS</option>
+                <option value="p95">p95, мс</option>
+                <option value="p99">p99, мс</option>
+                <option value="max">Худший кадр, мс</option>
+                <option value="slow_pct">Дольше 20 мс, %</option>
+                <option value="cpu">Общая загрузка CPU, %</option>
+                <option value="polys">Треугольники, тыс.</option>
+            </select></label>
+            <label>Порядок <select id="sort">
+                <option value="worst">Тяжёлые карты вверху</option>
+                <option value="story">По ходу игры</option>
+                <option value="name">По алфавиту</option>
+            </select></label>
+            <div id="legend"></div>
+        </div>
+        <div class="tablebox" role="region" tabindex="0" aria-label="Результаты. Нажмите на значение, чтобы открыть пролёты">
+            <table id="heat"><thead></thead><tbody></tbody></table>
+        </div>
+        <p class="hint" id="explain" aria-live="polite"></p>
+    </section>
+    <section id="climate" aria-labelledby="weather-title">
+        <h2 id="weather-title">Погода на выбранных картах</h2>
+        <p id="weather-note"></p>
+        <div id="comparison"></div>
+    </section>
+    <section id="rerun" hidden aria-labelledby="rerun-title">
+        <div class="bar">
+            <h2 id="rerun-title">Повторные замеры</h2>
+            <label>Локация <select id="rerun-map"></select></label>
+        </div>
+        <p class="hint" id="rerun-info"></p>
+        <p id="rerun-summary" aria-live="polite"></p>
+        <div class="tablebox" tabindex="0" role="region" aria-label="Сравнение с повторными замерами">
+            <table id="rerun-table">
+                <thead><tr><th>Карта и участок</th><th>Погода</th><th>CPU, %<span>сначала → повтор</span></th><th>FPS<span>сначала → повтор</span></th><th>p99, мс<span>сначала → повтор</span></th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <p class="hint">† — при повторе нагрузка осталась высокой или не хватило данных CPU. <a href="repeat.csv" download>Все повторы CSV</a></p>
+    </section>
+    <section id="movies" aria-labelledby="movies-title" hidden>
+        <div class="bar">
+            <h2 id="movies-title">Записи пролётов</h2>
+            <label>Локация <select id="movie-map"></select></label>
+        </div>
+        <p class="hint">Эти ролики записаны отдельным проходом при 30 кадрах в секунду. Измеряемый FPS показан в таблице. В грозу и при выбросе бывают яркие вспышки.</p>
+        <div id="cinema">
+            <div>
+                <video id="film" controls playsinline preload="none" aria-label="Запись пролёта без звука"></video>
+                <p id="film-label"></p>
+            </div>
+            <div>
+                <div id="playlist" role="group" aria-label="Записи выбранной карты"></div>
+                <div class="files"><button id="movie-details" type="button">Замер этого участка</button><a id="download" download>Скачать MP4</a></div>
+            </div>
+        </div>
+    </section>
+    <section id="methods" aria-labelledby="method-title">
+        <h2 id="method-title">Как проводился замер</h2>
+        <div class="notes">
+            <div>
+                <h3>Что проверялось</h3>
+                <p id="method-profile"></p>
+                <p>Камера движется по дуге с отдельной точкой обзора. Координаты сверены с планом, в кадрах проверены сектор и геометрия уровня. При смене погоды траектории повторяются.</p>
+                <p id="selection"></p>
+            </div>
+            <div>
+                <h3>Расчёт показателей</h3>
+                <p>FPS равен числу кадров, делённому на полное время измерения. Для 1% low берётся среднее время самого медленного 1% кадров с округлением их числа вверх, затем 1000 делится на это время в миллисекундах.</p>
+                <p>p95 и p99 показывают время, в которое уложились 95 и 99% кадров. Ранг округляется вверх. Для 60 FPS бюджет кадра равен 16,67 мс. Условный порог «близко к цели» требует среднего от 59,5 FPS и p99 до 20 мс. Единичные задержки видны отдельно.</p>
+                <p>Учитываются все кадры измеряемого участка, включая задержки. Время кадра включает отправку команд рендереру, масштабирование и ожидание лимита.</p>
+                <p>Обновление охватывает подготовку сцены и камеры. Этап отрисовки включает работу процессора, ожидание драйвера и параллельных задач движка. По этому времени нельзя отдельно определить загрузку GPU.</p>
+            </div>
+            <div>
+                <h3>Границы проверки</h3>
+                <p>Загружены сюжетные локации без симуляции NPC, боёв и сценарных событий. В подземелье внешняя погода нужна для сравнения нагрузки и может быть визуально незаметна. Снимки сделаны отдельно в середине траектории после замера. На графике показаны медиана и худший кадр в каждом из 40 отрезков. Круг на траектории отмечает самый долгий кадр.</p>
+                <p>Окно скрыто, ввод свободен. Замер охватывает рендеринг до вывода в отдельный буфер. Компоновка рабочего стола и показ кадров на панели в замер не входят. Молнии и колебания растительности могут различаться между прогонами.</p>
+                <p>Общая загрузка CPU измерялась примерно раз в секунду. Знак † указывает, что процессор был загружен минимум на 90% не менее четверти времени замера. Нагрузка GPU других приложений не измерялась.</p>
+            </div>
+        </div>
+        <div class="files">
+            <a href="summary.csv" download>По картам и погоде</a>
+            <a href="routes.csv" download>По пролётам</a>
+            <a href="weather.csv" download>По погоде</a>
+            <a href="survey.csv" id="survey" download>Отбор маршрутов</a>
+            <a href="manifest.json" download>Настройки и координаты</a>
+            <a href="metrics.json" download>Данные JSON</a>
+        </div>
+        <p class="hint" id="presentation" hidden>Во время отдельного показа на встроенном экране действовал лимит 60 FPS. Пролёты длились по 12 секунд и в таблицу не включены. <a href="fullscreen.csv" download>Девять замеров показа</a> · <a href="fullscreen.log" download>Журнал</a></p>
+        <p class="meta" id="fingerprint"></p>
+    </section>
+</main>
+<dialog aria-labelledby="detail-name" id="detail">
+    <div class="dlg-header">
+        <div><p class="meta" id="detail-id"></p><h2 id="detail-name"></h2></div>
+        <button id="close" type="button">Закрыть</button>
+    </div>
+    <div id="content">
+        <div class="bar">
+            <label>Карта <select id="pick-map"></select></label>
+            <label>Погода <select id="pick-mode"></select></label>
+            <span class="muted" id="detail-sample"></span>
+        </div>
+        <p id="detail-caption"></p>
+        <dl id="detail-values"></dl>
+        <div id="routes" role="group" aria-label="Показать график участка"></div>
+        <div class="graphics">
+            <div>
+                <div class="bar"><h3 id="shot-name"></h3><span class="muted" id="timescale"></span></div>
+                <svg id="plot" role="img" aria-label="Покадровое время по ходу пролёта"></svg>
+                <p class="keys"><span>Медиана</span><span>Худший кадр</span><span>16,67 мс</span></p>
+            </div>
+            <div>
+                <div class="bar"><h3>Траектория</h3><span id="length" class="muted"></span></div>
+                <svg id="path" role="img" aria-label="Проекция маршрута на плоскость XZ"></svg>
+                <p id="coords"></p>
+            </div>
+        </div>
+        <p id="peak"></p>
+        <p id="shot-stats"></p>
+        <p id="shot-effects"></p>
+        <details id="stages" hidden>
+            <summary>На что уходит время кадра</summary>
+            <p id="stage-times"></p>
+            <p id="stage-slow" class="hint"></p>
+        </details>
+        <p id="again" class="hint" hidden></p>
+        <div class="files" id="detail-files"></div>
+        <button id="from-detail" type="button" hidden>Видео этой карты</button>
+    </div>
+</dialog>
+<script type="application/json" id="report"><!-- JSON --></script>
+<script>/* JAVASCRIPT */</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+--- ui_main_menu.script
++++ ui_main_menu.script
+@@ -13,5 +13,4 @@
+     self:InitControls()
+     self:InitCallBacks()
+-    xr_s.on_main_menu_on()     						 --' Distemper 03.2008 --
+ end
+ 
+@@ -25,5 +24,7 @@
+     xml:ParseFile					("ui_mm_main.xml")
+ 
++    xml:InitStatic("back_movie", self)
+     xml:InitStatic					("background", self)
++    xml:InitStatic("fire_movie", self)
+     self.shniaga					= xml:InitMMShniaga("shniaga_wnd",self);
+ 
+@@ -169,5 +170,4 @@
+ 	local console = get_console()
+ 	console:execute("main_menu off")
+-	xr_s.on_main_menu_off()      						--' Distemper 03.2008 --
+ end
+ 
+@@ -222,7 +222,10 @@
+ 		self.save_dlg = ui_save_dialog.save_dialog()
+ 		self.save_dlg.owner = self
+-	end
+-
+-	self.save_dlg:FillList()
++	else
++		-- The 1.0006 constructor already populates this list.
++		self.save_dlg:GetListWnd("list_window"):RemoveAll()
++		self.save_dlg:FillList()
++	end
++
+ 	self.save_dlg:ShowDialog(true)
+ 	self:HideDialog()
+@@ -236,5 +239,5 @@
+ 	end
+ 
+-	self.opt_dlg:SetCurrentValues()
++	self.opt_dlg:UpdateControls()
+ 	self.opt_dlg:ShowDialog(true)
+ 	self:HideDialog()
+@@ -246,7 +249,10 @@
+ 		self.load_dlg = ui_load_dialog.load_dialog()
+ 		self.load_dlg.owner = self
+-	end
+-
+-	self.load_dlg:FillList()
++	else
++		-- The 1.0006 constructor already populates this list.
++		self.load_dlg:GetListWnd("list_window"):RemoveAll()
++		self.load_dlg:FillList()
++	end
++
+ 	self.load_dlg:ShowDialog(true)
+ 	self:HideDialog()
+@@ -262,5 +268,5 @@
+ 
+ 	if not(self.mp_dlg) then
+-        self.mp_dlg = ui_mp_main.mp_main(self.gs_profile:online())
++        self.mp_dlg = ui_mp_main.mp_main(self.gs_profile and self.gs_profile:online() or false)
+         self.mp_dlg.owner = self
+ 		self.mp_dlg:OnRadio_NetChanged()

@@ -1,0 +1,13 @@
+[
+  {"id":"dawn","title":"Рассвет","time":"07:00","preset":"default_clear","rain":0,"shafts":0.3,"info":"Низкое утреннее солнце и объёмные лучи."},
+  {"id":"day","title":"Ясно","time":"13:00","preset":"default_clear","rain":0,"shafts":0,"info":"Дневное солнце и тени. В этот час погода отключает лучи."},
+  {"id":"cloud","title":"Пасмурно","time":"11:00","preset":"default_cloudy","rain":0,"shafts":0,"info":"Облачность без осадков."},
+  {"id":"rain","title":"Дождь","time":"14:00","preset":"default_rain","rain":0.5,"shafts":0,"info":"Умеренный дневной дождь и мокрые поверхности."},
+  {"id":"storm","title":"Гроза","time":"16:00","preset":"default_thunder","rain":1,"shafts":0,"bolts":true,"info":"Ливень максимальной интенсивности и молнии."},
+  {"id":"sunset","title":"Закат","time":"18:30","preset":"sun_shafts","rain":0,"shafts":0.3,"info":"Вечерний свет с объёмными лучами."},
+  {"id":"night","title":"Ночь","time":"02:00","preset":"default_clear","rain":0,"shafts":0,"info":"Ясная ночь без осадков."},
+  {"id":"squall","title":"Ночная гроза","time":"23:00","preset":"night","rain":0.95,"shafts":0,"bolts":true,"info":"Ночной ливень с молниями."},
+  {"id":"surge","title":"Выброс","time":"15:00","preset":"full_fx_surge_day","rain":0,"shafts":0,"bolts":true,"wfx":true,"info":"Небо и молнии на 20-й минуте погодного эффекта выброса. Игровые события отключены."},
+  {"id":"plant","title":"Шторм ЧАЭС","time":"13:00","preset":"stancia2","rain":1,"shafts":0,"bolts":true,"only":["stancia_2"],"info":"Специальная погода станции с увеличенной дальностью обзора."},
+  {"id":"inside","title":"В помещении","time":"12:00","preset":"indoor","rain":0,"shafts":0,"only":["agroprom_underground"],"info":"Отдельный контроль с погодным профилем помещений."}
+]
