@@ -7,21 +7,28 @@
 #include <cstring>
 #include <vector>
 
-// Only an explicit benchmark measures frames or stops the game. The launcher
-// supplies a private working directory containing a copy of the selected save.
+// The shipping app supports visible presentations only. The standalone
+// FlightBench runtime is the only target with an offscreen camera path.
 struct MacBenchmark
 {
     static inline bool enabled = false;
-    static inline bool hidden = false;
     static inline bool visiblePanorama = false;
+#ifdef XR_MAC_FLIGHTBENCH
+    static inline bool hidden = false;
     static inline bool sun = false;
+    static inline bool capture = false;
+    static inline int seconds = 24;
+#else
+    static constexpr bool hidden = false;
+    static constexpr bool sun = false;
+    static constexpr bool capture = false;
+    static constexpr int seconds = 12; // One visible panorama.
+#endif
     static inline bool flight = false;
     static inline int preview = -1;
     static inline unsigned draws{}, solid{}, trees{}, sector{};
     static inline bool flash{}, wet{}, rays{};
-    static inline bool capture = false;
     static constexpr float warmupSeconds = 3.f;
-    static inline int seconds = 24;
 
     static double clockMS()
     {
@@ -31,10 +38,13 @@ struct MacBenchmark
 
     static void configure(pcstr args)
     {
+#ifdef XR_MAC_FLIGHTBENCH
         // Keep hidden set during shutdown, even after recording has stopped.
         hidden = std::strstr(args, "-mac_bench") != nullptr;
+#endif
         visiblePanorama = !hidden && std::strstr(args, "-mac_showbench ") != nullptr;
         enabled = hidden || visiblePanorama;
+#ifdef XR_MAC_FLIGHTBENCH
         if (!enabled)
             return;
         flight = std::strstr(args, "-mac_flight ") != nullptr;
@@ -49,6 +59,7 @@ struct MacBenchmark
         // even when its only window was created with SDL_WINDOW_HIDDEN.
         SDL_SetHintWithPriority(SDL_HINT_MAC_BACKGROUND_APP, "1", SDL_HINT_OVERRIDE);
         SDL_SetHintWithPriority(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1", SDL_HINT_OVERRIDE);
+#endif
     }
 
     static bool passiveInput() { return hidden || flight || visiblePanorama; }

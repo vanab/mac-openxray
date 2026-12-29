@@ -20,13 +20,10 @@ struct EngineSession: Sendable {
     let arguments: [String]
     let log: URL?
     private let environment: [String: String]
-    private let benchmark: Benchmark?
     private let showingFlight: Bool
 
     init(game: Game, mode: Mode, root: URL?, contents: URL = Bundle.main.bundleURL.appending(path: "Contents"),
-         profile: URL? = nil, temporary: URL = .temporaryDirectory, graphics: Graphics = Graphics(),
-         benchmark: Benchmark? = nil) throws {
-        self.benchmark = benchmark
+         profile: URL? = nil, temporary: URL = .temporaryDirectory, graphics: Graphics = Graphics()) throws {
         showingFlight = mode == .showFlight
         let manager = FileManager.default
         let resources = contents.appending(path: "Resources")
@@ -59,20 +56,7 @@ struct EngineSession: Sendable {
 
             let data = workspace.appending(path: "_appdata_")
             let base = ["-\(game.rawValue)", "-nosplash", "-nointro", "-fsltx", "fsgame.ltx"]
-            if let benchmark {
-                guard mode == .play, graphics.preset != .custom else {
-                    throw LaunchError("error.testPreset")
-                }
-                try benchmark.prepare(in: data, game: game)
-                log = workspace.appending(path: "benchmark.log")
-                arguments = base + graphics.arguments + benchmark.arguments
-                let display = graphics.display
-                let surface = graphics.pixelSize(100, display: display)
-                environment = graphics.environment(for: display).merging([
-                    "SDL_MAC_BACKGROUND_APP": "1", "ALSOFT_DRIVERS": "null",
-                    "OPENXRAY_BENCH_SURFACE": "\(surface.width)x\(surface.height)"
-                ]) { _, new in new }
-            } else if showingFlight {
+            if showingFlight {
                 let flight = WindowFlight(game: game)
                 try flight.prepare(in: workspace, resources: resources)
                 log = workspace.appending(path: "flight.log")
@@ -128,14 +112,11 @@ struct EngineSession: Sendable {
             handle = writer
         }
         defer { try? handle?.close() }
-        // A save from a different game version may stop loading before the first
-        // measured frame. Limit only the lifetime of the private test process.
-        let duration = Int(ProcessInfo.processInfo.environment["OPENXRAY_BENCH_SECONDS"] ?? "") ?? 24
-        let deadline = min(300, max(5, duration)) + 120
-        let watchdog: Task<Void, Error>? = benchmark == nil && !showingFlight ? nil : Task {
-            try await Task.sleep(for: .seconds(deadline))
+        // Only the visible flythrough is time-limited. A game may run indefinitely.
+        let watchdog: Task<Void, Error>? = showingFlight ? Task {
+            try await Task.sleep(for: .seconds(144))
             if process.isRunning { process.terminate() }
-        }
+        } : nil
         defer { watchdog?.cancel() }
         let status: Int32 = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -145,32 +126,19 @@ struct EngineSession: Sendable {
                 do {
                     try Task.checkCancellation()
                     try process.run()
-                    if benchmark != nil || showingFlight, Task.isCancelled, process.isRunning { process.terminate() }
+                    if showingFlight, Task.isCancelled, process.isRunning { process.terminate() }
                 } catch {
                     process.terminationHandler = nil
                     continuation.resume(throwing: error)
                 }
             }
         } onCancel: {
-            if benchmark != nil || showingFlight, process.isRunning { process.terminate() }
+            if showingFlight, process.isRunning { process.terminate() }
         }
         if showingFlight, let destination = capture ?? log {
             try Task.checkCancellation()
             guard status == 0 else { throw LaunchError("error.flightCode", String(status)) }
             return Outcome(status: 0, summary: try WindowFlight.summary(in: directory, log: destination))
-        }
-        if let benchmark {
-            try Task.checkCancellation()
-            if let log = capture ?? log, let data = try? Data(contentsOf: log) {
-                let output = String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline)
-                for line in output where line.hasPrefix("* Mac ") {
-                    print(line)
-                }
-            }
-            guard status == 0 else {
-                throw LaunchError("error.testCode", String(status))
-            }
-            return Outcome(status: status, summary: try benchmark.publish(from: directory))
         }
         return Outcome(status: status, summary: nil)
     }

@@ -35,15 +35,12 @@ final class LauncherModel {
     private(set) var status: LauncherMessage?
     private(set) var operation: LauncherMessage?
     private(set) var log: URL?
-    private(set) var report: URL?
-    private var benchmarkTask: Task<Void, Never>?
     var pendingInstaller: GOGInstaller?
     private var importTask: Task<Void, Never>?
     private(set) var importProgress: Double?
 
     var busy: Bool { operation != nil }
     var canPlay: Bool { installation != nil && !busy }
-    var testing: Bool { benchmarkTask != nil }
     var importing: Bool { importTask != nil }
 
     func loadGame() {
@@ -52,7 +49,6 @@ final class LauncherModel {
         issue = nil
         status = nil
         log = nil
-        report = nil
         if let url = locate(game, defaults) {
             select(url)
         }
@@ -74,7 +70,6 @@ final class LauncherModel {
         guard !busy else { return }
         status = nil
         log = nil
-        report = nil
         do {
             let selected = try Installation(game: game, root: url)
             installation = selected
@@ -157,43 +152,20 @@ final class LauncherModel {
         perform(.showFlight)
     }
 
-    func runBenchmark(sun: Bool) {
-        guard canPlay, graphics.preset != .custom else { return }
-        let panel = NSOpenPanel()
-        panel.title = strings(sun ? "test.sunTitle" : "test.panoramaTitle")
-        panel.message = strings("test.message", game.title(strings))
-        panel.prompt = strings("test.start")
-        panel.directoryURL = game.profile.appending(path: "savedgames")
-        if let type = UTType(filenameExtension: game.saveExtension) { panel.allowedContentTypes = [type] }
-        guard panel.runModal() == .OK, let save = panel.url else { return }
-        let folder = game.profile.appending(path: "benchmarks")
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let date = Date().ISO8601Format().replacingOccurrences(of: ":", with: "-")
-            let name = (sun ? "sun-" : "panorama-") + date + ".csv"
-            perform(.play, benchmark: Benchmark(save: save, csv: folder.appending(path: name), sun: sun))
-        } catch {
-            issue = LauncherMessage(error: error)
-        }
-    }
-
-    func stopBenchmark() {
-        benchmarkTask?.cancel()
-    }
-
-    private func perform(_ mode: EngineSession.Mode, benchmark: Benchmark? = nil) {
+    private func perform(_ mode: EngineSession.Mode) {
         guard !busy else { return }
-        let playing = mode == .play && benchmark == nil
-        operation = benchmark != nil ? "test.running" : playing ? "status.playing" : "status.checking"
-        if mode == .showFlight { operation = "flight.running" }
+        let playing = mode == .play
+        operation = switch mode {
+        case .play: "status.playing"
+        case .showFlight: "flight.running"
+        case .check, .diagnose: "status.checking"
+        }
         issue = nil
         status = nil
         log = nil
-        report = nil
-        let task = Task {
+        Task {
             defer {
                 operation = nil
-                benchmarkTask = nil
                 if playing {
                     NSApp.setActivationPolicy(.regular)
                     NSApp.unhide(nil)
@@ -204,10 +176,10 @@ final class LauncherModel {
                 let logDirectory = game.profile.appending(path: "logs")
                 try FileManager.default.createDirectory(at: logDirectory, withIntermediateDirectories: true)
                 let session = try EngineSession(game: game, mode: mode, root: installation?.root,
-                                                graphics: graphics, benchmark: benchmark)
+                                                graphics: graphics)
                 if mode == .showFlight {
                     log = logDirectory.appending(path: "flight.log")
-                } else if benchmark == nil {
+                } else {
                     log = session.log ?? logDirectory.appending(path: "diagnostics.log")
                 }
                 if playing {
@@ -217,7 +189,6 @@ final class LauncherModel {
                 let result = try await session.run(capture: log)
                 if let summary = result.summary {
                     status = summary
-                    report = benchmark?.csv
                 } else if result.status == 72 && graphics.renderer == .metal {
                     issue = "error.metal"
                 } else if result.status != 0 {
@@ -228,12 +199,11 @@ final class LauncherModel {
                     status = .text("status.diagnosed", [graphics.renderer.title])
                 }
             } catch is CancellationError {
-                status = "test.stopped"
+                if mode == .showFlight { status = "flight.stopped" }
             } catch {
                 issue = LauncherMessage(error: error)
             }
         }
-        if benchmark != nil { benchmarkTask = task }
     }
 
     func showProfile() {
@@ -246,6 +216,6 @@ final class LauncherModel {
     }
 
     func showLog() {
-        if let file = report ?? log { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+        if let log { NSWorkspace.shared.activateFileViewerSelecting([log]) }
     }
 }

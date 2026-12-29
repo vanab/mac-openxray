@@ -21,14 +21,16 @@ enum Measure {
 
     static func measure(_ arguments: [String]) throws {
         let visible = arguments.first == "--fullscreen"
-        let args = Array(arguments.dropFirst(visible ? 1 : 0))
+        let offscreen = arguments.first == "--offscreen"
+        let args = Array(arguments.dropFirst(visible ? 1 : 2))
         let sizes = ["1080": "1920x1080", "1440": "2560x1440", "2160": "3840x2160"]
-        guard (6...7).contains(args.count), let game = Game(rawValue: args[1]),
+        guard visible || offscreen, (6...7).contains(args.count), let game = Game(rawValue: args[1]),
               ["metal", "metal-no-tess", "opengl"].contains(args[3]), let size = sizes[args[4]] else {
             throw Failure("""
-            Usage: measure [--fullscreen] OpenXRay.app soc|cs|cop GAME_FOLDER \
+            Usage: measure (--fullscreen | --offscreen FlightBench) OpenXRay.app soc|cs|cop GAME_FOLDER \
             metal|metal-no-tess|opengl 1080|1440|2160 OUTPUT.csv [SAVE]
             Fullscreen uses fixed 4K on the built-in or main display. Press Esc to stop.
+            Offscreen requires the separate FlightBench directory from make flights.
             """)
         }
         let contents = URL(filePath: args[0], directoryHint: .isDirectory).appending(path: "Contents")
@@ -47,8 +49,13 @@ enum Measure {
         let folder = session.directory
         let data = folder.appending(path: "_appdata_")
         let mode = visible ? (flight ? "-mac_showflight" : "-mac_showbench") : "-mac_bench"
-        guard try Data(contentsOf: session.executable, options: .mappedIfSafe).range(of: Data(mode.utf8)) != nil else {
-            throw Failure("This engine does not support \(mode). Build the macOS branch first.")
+        // Use the app for resources and visible sessions only. Require an explicit
+        // developer runtime for offscreen runs, never fall back to launching the app.
+        let engine = visible ? session.executable :
+            URL(filePath: arguments[1], directoryHint: .isDirectory).appending(path: "runtime/MacOS/xr_3da")
+        guard fm.isExecutableFile(atPath: engine.path),
+              try Data(contentsOf: engine, options: .mappedIfSafe).range(of: Data(mode.utf8)) != nil else {
+            throw Failure(visible ? "Build the macOS app first." : "Run make flights and supply its FlightBench directory.")
         }
         var flags = ["-\(game.rawValue)", "-nosplash", "-nointro", "-no_gamepad", "-i", "-silent_error_mode",
                      "-force_flushlog", mode, "-fsltx", "fsgame.ltx", "-mac_extreme", "-mac_uncapped",
@@ -58,7 +65,7 @@ enum Measure {
             try tour.prepare(in: folder, resources: contents.appending(path: "Resources"))
             flags += ["-mac_flight", "-start", "server(\(tour.level)/single) client(localhost)"]
         } else {
-            try Benchmark(save: URL(filePath: args[6]), csv: output, sun: false).prepare(in: data, game: game)
+            try CampaignSave.prepare(URL(filePath: args[6]), in: data, game: game)
             flags += ["-start", "server(benchmark/single/alife/load) client(localhost)"]
         }
         let settings = """
@@ -75,7 +82,7 @@ enum Measure {
         try Data(settings.utf8).write(to: data.appending(path: "user.ltx"), options: .atomic)
 
         let process = Process()
-        process.executableURL = session.executable
+        process.executableURL = engine
         process.currentDirectoryURL = folder
         process.arguments = flags
         let excluded = ["OPENXRAY_", "ALSOFT_", "SDL_", "XR_", "DYLD_"]
@@ -83,8 +90,7 @@ enum Measure {
             !excluded.contains(where: key.hasPrefix)
         }
         var env = inherited.merging([
-            "ALSOFT_DRIVERS": "null", "OPENXRAY_BENCH_SECONDS": "12",
-            "OPENXRAY_BENCH_SURFACE": size, "OPENXRAY_RENDER_PERCENT": "100",
+            "ALSOFT_DRIVERS": "null", "OPENXRAY_RENDER_PERCENT": "100",
             "OPENXRAY_FIXED_4K": args[4] == "2160" ? "1" : "0", "OPENXRAY_METAL": metal ? "1" : "0",
             "OPENXRAY_TESSELLATION": args[3] == "metal" ? "1" : "0"
         ]) { _, value in value }
@@ -93,6 +99,8 @@ enum Measure {
             env["OPENXRAY_DISPLAY_ORIGIN"] = "\(Int(origin.x)),\(Int(origin.y))"
         } else {
             env["SDL_MAC_BACKGROUND_APP"] = "1"
+            env["OPENXRAY_BENCH_SECONDS"] = "12"
+            env["OPENXRAY_BENCH_SURFACE"] = size
         }
         process.environment = env
         let logURL = folder.appending(path: "measure.log")

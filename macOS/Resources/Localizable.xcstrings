@@ -211,41 +211,6 @@
         }
       }
     },
-    "actions.report": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Report"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отчёт"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Звіт"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bericht"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Raport"
-          }
-        }
-      }
-    },
     "cli.exit": {
       "extractionState": "manual",
       "localizations": {
@@ -287,31 +252,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OpenXRay\n  --diagnose soc|cs|cop                 Check the engine without game data\n  --check soc|cs|cop [folder]           Check engine and game archives\n  --play soc|cs|cop [folder]            Start the game\n  --show-flight soc|cs|cop [folder]     Flythrough in a 1280 × 720 window. Esc to exit.\n  --benchmark soc|cs|cop save report.csv [folder]\n  --benchmark-sun soc|cs|cop save report.csv [folder]\n\nUse .sav for SoC and CS or .scop for CoP. Background tests use a copy of your save and the launcher settings.\n  OPENXRAY_METAL=1 (Metal R4) / OPENXRAY_METAL=0 (OpenGL R3)\n  OPENXRAY_TESSELLATION=0 / 1 (Metal R4)"
+            "value": "OpenXRay\n  --diagnose soc|cs|cop                 Check the engine without game data\n  --check soc|cs|cop [folder]           Check engine and game archives\n  --play soc|cs|cop [folder]            Start the game\n  --show-flight soc|cs|cop [folder]     Flythrough in a 1280 × 720 window. Esc to exit.\n\n  OPENXRAY_METAL=1 (Metal R4) / OPENXRAY_METAL=0 (OpenGL R3)\n  OPENXRAY_TESSELLATION=0 / 1 (Metal R4)"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "OpenXRay\n  --diagnose soc|cs|cop                 Проверить движок без игровых данных\n  --check soc|cs|cop [folder]           Проверить движок и архивы игры\n  --play soc|cs|cop [folder]            Запустить игру\n  --show-flight soc|cs|cop [folder]     Пролёт в окне 1280 × 720. Esc для выхода.\n  --benchmark soc|cs|cop save report.csv [folder]\n  --benchmark-sun soc|cs|cop save report.csv [folder]\n\nДля ТЧ и ЧН используйте .sav, для ЗП — .scop. Фоновый тест использует копию сохранения и настройки лаунчера.\n  OPENXRAY_METAL=1 (Metal R4) / OPENXRAY_METAL=0 (OpenGL R3)\n  OPENXRAY_TESSELLATION=0 / 1 (Metal R4)"
+            "value": "OpenXRay\n  --diagnose soc|cs|cop                 Проверить движок без игровых данных\n  --check soc|cs|cop [folder]           Проверить движок и архивы игры\n  --play soc|cs|cop [folder]            Запустить игру\n  --show-flight soc|cs|cop [folder]     Пролёт в окне 1280 × 720. Esc для выхода.\n\n  OPENXRAY_METAL=1 (Metal R4) / OPENXRAY_METAL=0 (OpenGL R3)\n  OPENXRAY_TESSELLATION=0 / 1 (Metal R4)"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "OpenXRay\n  --diagnose soc|cs|cop                 Перевірити рушій без ігрових даних\n  --check soc|cs|cop [folder]           Перевірити рушій та архіви гри\n  --play soc|cs|cop [folder]            Запустити гру\n  --show-flight soc|cs|cop [folder]     Проліт у вікні 1280 × 720. Esc для виходу.\n  --benchmark soc|cs|cop save report.csv [folder]\n  --benchmark-sun soc|cs|cop save report.csv [folder]\n\nДля ТЧ і ЧН використовуйте .sav, для ЗП — .scop. Фоновий тест використовує копію збереження й налаштування лаунчера.\n  OPENXRAY_METAL=1 (Metal R4) / OPENXRAY_METAL=0 (OpenGL R3)\n  OPENXRAY_TESSELLATION=0 / 1 (Metal R4)"
+            "value": "OpenXRay\n  --diagnose soc|cs|cop                 Перевірити рушій без ігрових даних\n  --check soc|cs|cop [folder]           Перевірити рушій та архіви гри\n  --play soc|cs|cop [folder]            Запустити гру\n  --show-flight soc|cs|cop [folder]     Проліт у вікні 1280 × 720. Esc для виходу.\n\n  OPENXRAY_METAL=1 (Metal R4) / OPENXRAY_METAL=0 (OpenGL R3)\n  OPENXRAY_TESSELLATION=0 / 1 (Metal R4)"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "OpenXRay\n  --diagnose soc|cs|cop                 Engine ohne Spieldateien prüfen\n  --check soc|cs|cop [folder]           Engine und Spielarchive prüfen\n  --play soc|cs|cop [folder]            Spiel starten\n  --show-flight soc|cs|cop [folder]     Überflug im Fenster 1280 × 720. Mit Esc beenden.\n  --benchmark soc|cs|cop save report.csv [folder]\n  --benchmark-sun soc|cs|cop save report.csv [folder]\n\nVerwende .sav für SoC und CS oder .scop für CoP. Hintergrundtests nutzen eine Kopie des Spielstands und die Launcher-Einstellungen.\n  OPENXRAY_METAL=1 (Metal R4) / OPENXRAY_METAL=0 (OpenGL R3)\n  OPENXRAY_TESSELLATION=0 / 1 (Metal R4)"
+            "value": "OpenXRay\n  --diagnose soc|cs|cop                 Engine ohne Spieldateien prüfen\n  --check soc|cs|cop [folder]           Engine und Spielarchive prüfen\n  --play soc|cs|cop [folder]            Spiel starten\n  --show-flight soc|cs|cop [folder]     Überflug im Fenster 1280 × 720. Mit Esc beenden.\n\n  OPENXRAY_METAL=1 (Metal R4) / OPENXRAY_METAL=0 (OpenGL R3)\n  OPENXRAY_TESSELLATION=0 / 1 (Metal R4)"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "OpenXRay\n  --diagnose soc|cs|cop                 Sprawdź silnik bez plików gry\n  --check soc|cs|cop [folder]           Sprawdź silnik i archiwa gry\n  --play soc|cs|cop [folder]            Uruchom grę\n  --show-flight soc|cs|cop [folder]     Przelot w oknie 1280 × 720. Naciśnij Esc, aby zakończyć.\n  --benchmark soc|cs|cop save report.csv [folder]\n  --benchmark-sun soc|cs|cop save report.csv [folder]\n\nWybierz .sav dla SoC i CS lub .scop dla CoP. Test w tle używa kopii zapisu gry i ustawień programu uruchamiającego.\n  OPENXRAY_METAL=1 (Metal R4) / OPENXRAY_METAL=0 (OpenGL R3)\n  OPENXRAY_TESSELLATION=0 / 1 (Metal R4)"
+            "value": "OpenXRay\n  --diagnose soc|cs|cop                 Sprawdź silnik bez plików gry\n  --check soc|cs|cop [folder]           Sprawdź silnik i archiwa gry\n  --play soc|cs|cop [folder]            Uruchom grę\n  --show-flight soc|cs|cop [folder]     Przelot w oknie 1280 × 720. Naciśnij Esc, aby zakończyć.\n\n  OPENXRAY_METAL=1 (Metal R4) / OPENXRAY_METAL=0 (OpenGL R3)\n  OPENXRAY_TESSELLATION=0 / 1 (Metal R4)"
           }
         }
       },
@@ -562,41 +527,6 @@
         }
       }
     },
-    "error.emptyReport": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No data to report. Check that the save belongs to the selected game."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нет данных для отчёта. Проверьте, подходит ли сохранение для выбранной игры."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Немає даних для звіту. Перевірте, чи підходить збереження для вибраної гри."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Messdaten vorhanden. Prüfe, ob der Spielstand zum gewählten Spiel gehört."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brak danych do raportu. Sprawdź, czy zapis jest zgodny z wybraną grą."
-          }
-        }
-      }
-    },
     "error.engineCode": {
       "extractionState": "manual",
       "localizations": {
@@ -842,41 +772,6 @@
         }
       }
     },
-    "error.incompleteReport": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The engine returned an incomplete frame time report."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Движок вернул неполный отчёт о времени кадра."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Рушій повернув неповний звіт про час кадру."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Engine hat einen unvollständigen Bericht zur Bilddauer geliefert."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Silnik zwrócił niepełny raport o czasie klatek."
-          }
-        }
-      }
-    },
     "error.metal": {
       "extractionState": "manual",
       "localizations": {
@@ -1018,41 +913,6 @@
       },
       "comment": "%1$@ is the localized title of the game found in the selected folder."
     },
-    "error.output": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a new report filename in a writable folder."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Для отчёта укажите новое имя файла в папке с правом записи."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Для звіту вкажіть нове ім’я файлу в папці з правом запису."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle für den Bericht einen neuen Dateinamen in einem beschreibbaren Ordner."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Podaj nową nazwę raportu w folderze z prawem zapisu."
-          }
-        }
-      }
-    },
     "error.route": {
       "extractionState": "manual",
       "localizations": {
@@ -1088,76 +948,6 @@
         }
       }
     },
-    "error.saveHeader": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unrecognized save header."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не удалось распознать заголовок сохранения."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не вдалося розпізнати заголовок збереження."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Dateikopf des Spielstands wurde nicht erkannt."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nie udało się rozpoznać nagłówka zapisu gry."
-          }
-        }
-      }
-    },
-    "error.saveType": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a %1$@ save with the .%2$@ extension."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выберите сохранение «%1$@» в формате .%2$@."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Виберіть збереження «%1$@» у форматі .%2$@."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle einen Spielstand von %1$@ mit der Dateiendung .%2$@."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wybierz zapis gry „%1$@” z rozszerzeniem .%2$@."
-          }
-        }
-      }
-    },
     "error.selectFolder": {
       "extractionState": "manual",
       "localizations": {
@@ -1189,76 +979,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Najpierw wybierz folder gry."
-          }
-        }
-      }
-    },
-    "error.testCode": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test exited with code %1$@. Check save compatibility."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тест завершился с кодом %1$@. Проверьте совместимость сохранения."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тест завершився з кодом %1$@. Перевірте сумісність збереження."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test mit Code %1$@ beendet. Prüfe die Kompatibilität des Spielstands."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test zakończył się z kodem %1$@. Sprawdź zgodność zapisu gry."
-          }
-        }
-      }
-    },
-    "error.testPreset": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select a Maximum preset to run the test."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Для теста выберите один из профилей «Максимум»."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Для тесту виберіть один із профілів «Максимум»."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle für den Test eine der Voreinstellungen „Maximum“."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aby uruchomić test, wybierz jeden z profili „Maksimum”."
           }
         }
       }
@@ -3093,31 +2813,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Click to run diagnostics. Use the menu to watch a flythrough or test FPS on a copy of a save."
+            "value": "Click to check the game files. Use the menu to watch a flythrough in a window."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нажмите для диагностики. В меню справа можно выбрать пролёт в окне или фоновый тест с копией сохранения."
+            "value": "Нажмите, чтобы проверить файлы игры. В меню можно запустить пролёт в окне."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Натисніть для діагностики. Меню праворуч дає змогу вибрати проліт у вікні або фоновий тест із копією збереження."
+            "value": "Натисніть, щоб перевірити файли гри. У меню можна запустити проліт у вікні."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klicke für die Diagnose. Im Menü kannst du einen Überflug oder einen FPS-Test mit einer Kopie eines Spielstands starten."
+            "value": "Klicke, um die Spieldateien zu prüfen. Im Menü kannst du einen Überflug im Fenster starten."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kliknij, aby rozpocząć diagnostykę. W menu możesz wybrać przelot w oknie lub test FPS w tle na kopii zapisu gry."
+            "value": "Kliknij, aby sprawdzić pliki gry. Z menu możesz uruchomić przelot w oknie."
           }
         }
       }
@@ -4029,392 +3749,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gra jest gotowa do uruchomienia. Zapisy znajdują się w profilu."
-          }
-        }
-      }
-    },
-    "test.menu": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Background FPS test"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фоновый тест FPS"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фоновий тест FPS"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "FPS-Test im Hintergrund"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test FPS w tle"
-          }
-        }
-      }
-    },
-    "test.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a %1$@ save. The test runs in the background for 24 seconds after loading and leaves the original save untouched."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выберите сохранение «%1$@». Тест в фоне займёт 24 секунды после загрузки. Оригинал сохранения останется без изменений."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Виберіть збереження «%1$@». Після завантаження фоновий тест триватиме 24 секунди. Оригінал збереження залишиться без змін."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle einen Spielstand von %1$@. Nach dem Laden läuft der Test 24 Sekunden im Hintergrund. Der ursprüngliche Spielstand bleibt unverändert."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wybierz zapis gry „%1$@”. Po wczytaniu test w tle potrwa 24 sekundy. Oryginalny zapis pozostanie bez zmian."
-          }
-        }
-      }
-    },
-    "test.panorama": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Panorama…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Панорама…"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Панорама…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Panorama…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Panorama…"
-          }
-        }
-      }
-    },
-    "test.panoramaTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Panorama FPS test"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тест FPS на панораме"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тест FPS на панорамі"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Panorama-FPS-Test"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Panoramiczny test FPS"
-          }
-        }
-      }
-    },
-    "test.running": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Measuring FPS in the background…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Измеряю FPS в фоне…"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вимірюю FPS у фоновому режимі…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "FPS werden im Hintergrund gemessen…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pomiar FPS w tle…"
-          }
-        }
-      }
-    },
-    "test.start": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Run test"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запустить тест"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запустити тест"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test starten"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uruchom test"
-          }
-        }
-      }
-    },
-    "test.stop": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop test"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Остановить тест"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Зупинити тест"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test beenden"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zatrzymaj test"
-          }
-        }
-      }
-    },
-    "test.stopped": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Background test stopped."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фоновый тест остановлен."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фоновий тест зупинено."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hintergrundtest beendet."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test w tle zatrzymany."
-          }
-        }
-      }
-    },
-    "test.summary": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ FPS · p95 %2$@ ms · p99 %3$@ ms · Frames %4$@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ FPS · p95 %2$@ мс · p99 %3$@ мс · Кадры %4$@"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ FPS · p95 %2$@ мс · p99 %3$@ мс · Кадри %4$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ FPS · p95 %2$@ ms · p99 %3$@ ms · Bilder %4$@"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ FPS · p95 %2$@ ms · p99 %3$@ ms · Klatki %4$@"
-          }
-        }
-      },
-      "comment": "FPS, p95, p99 and frame count. All arguments are already localized."
-    },
-    "test.sun": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Look at the sun…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вид на солнце…"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вид на сонце…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Blick zur Sonne…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Widok na słońce…"
-          }
-        }
-      }
-    },
-    "test.sunTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "FPS test facing the sun"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тест FPS на солнце"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тест FPS проти сонця"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "FPS-Test mit Blick zur Sonne"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test FPS z widokiem na słońce"
           }
         }
       }

@@ -9,7 +9,7 @@ mkdir -p "$mac" "$frameworks" "$licenses" "$res"/{cop,cs}/gamedata/{shaders,conf
 mkdir -p "$res/soc/gamedata"/{shaders,config,scripts}
 
 cp Info.plist "$contents/"
-cp "$SOURCE/bin/$ARCH/ReleaseMasterGold/xr_3da" "$mac/"
+cp "${2:-$SOURCE/bin/$ARCH/ReleaseMasterGold/xr_3da}" "$mac/"
 xcrun strip -x "$mac/xr_3da"
 # All external libraries are compiled locally with @rpath install names.
 otool -L "$mac/xr_3da" | awk '/@rpath\// {sub("@rpath/","",$1); print $1}' | while read -r name; do

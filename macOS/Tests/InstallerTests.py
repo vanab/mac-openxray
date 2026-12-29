@@ -42,6 +42,11 @@ for tool, option in [("innoextract", "--version"), ("unar", "-v")]:
 launcher = app / "Contents/MacOS/OpenXRay"
 usage = subprocess.check_output([str(launcher), "--help"], text=True)
 assert "OpenXRay" in usage and "--diagnose" in usage and "cli.usage" not in usage
+assert "--benchmark" not in usage and "--show-flight" in usage
+for retired in ("--benchmark", "--benchmark-sun"):
+    result = subprocess.run([str(launcher), retired, "cs", "missing.sav", "unused.csv"],
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == 64 and result.stdout == usage, retired
 languages = {p.stem for p in (app / "Contents/Resources").glob("*.lproj")}
 assert languages == {p.stem for p in (expanded / "Resources").glob("*.lproj")}
 for lang in languages:

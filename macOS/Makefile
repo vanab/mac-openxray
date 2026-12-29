@@ -17,12 +17,13 @@ package: engine unpackers
 installer: package
 	./scripts/installer.sh
 
-flights: engine
+flights: dependencies
+	./scripts/engine.sh --flightbench
 	./scripts/flights.sh
 
 measure: .build/measure
 
-.build/measure: $(wildcard Core/*.swift) Flights/Measure.swift
+.build/measure: $(wildcard Core/*.swift) Flights/CampaignSave.swift Flights/Measure.swift
 	mkdir -p .build
 	xcrun swiftc -swift-version 6 -target arm64-apple-macosx14.0 \
 		-module-cache-path "$(CURDIR)/.build/ModuleCache" -o $@ $^

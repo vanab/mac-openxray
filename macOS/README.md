@@ -2,14 +2,14 @@
 
 [Русский](README.ru.md) · [Project overview](../README.md)
 
-Version 1.3.0 (18) targets Apple silicon Macs running macOS 14 or later.
+Version 1.3.1 (19) targets Apple silicon Macs running macOS 14 or later.
 You need the original retail files of at least one classic game. The engine
 and launcher include no commercial game archives, saves or third-party mods.
 
 ## Install the application
 
 1. Quit the standard OpenXRay launcher and game.
-2. Open `OpenXRay-1.3.0-macOS-arm64.pkg`. The per-user installer targets
+2. Open `OpenXRay-1.3.1-macOS-arm64.pkg`. The per-user installer targets
    `~/Applications/OpenXRay.app`. Alternatively, unzip the app archive and
    copy the application into your user Applications folder.
 3. Open OpenXRay. The globe in the upper right switches the launcher between
@@ -22,7 +22,7 @@ has not been notarized. You can build your own copy using the steps below.
 Check a local package against its companion SHA-256 file in the same directory.
 
 ```sh
-shasum -a 256 -c OpenXRay-1.3.0-macOS-arm64.pkg.sha256
+shasum -a 256 -c OpenXRay-1.3.1-macOS-arm64.pkg.sha256
 ```
 
 ## Add an installed game
@@ -72,6 +72,8 @@ installation in a different language, select its folder.
 - **Maximum** selects the Extreme preset at launch, either at 60 FPS or uncapped.
   Actual frame rates depend on the hardware and scene. Select **In-game
   settings** to adjust graphics in the game. Fixed 4K renders at 3840 × 2160.
+- The **Check** menu offers a windowed flythrough. **Show FPS** controls the
+  in-game counter. Background benchmarks are available separately to developers.
 - **Profile** opens settings, logs and saves for this game under
   `~/Library/Application Support/OpenXRay/`. The subdirectories are `soc`, `cs`
   and `cop`. When switching engines or editions, back up your saves first.

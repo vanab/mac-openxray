@@ -3,7 +3,7 @@ source "$(dirname "$0")/env.sh"
 xcrun xcstringstool compile Resources/Localizable.xcstrings --serialization-format binary --output-directory "$BUILD"
 /usr/bin/python3 -B Tests/LocalizationTests.py
 xcrun swiftc -swift-version 6 -target "$ARCH-apple-macosx$MACOSX_DEPLOYMENT_TARGET" \
-    -module-cache-path "$BUILD/ModuleCache" -o "$BUILD/core-tests" Core/*.swift Tests/CoreTests.swift
+    -module-cache-path "$BUILD/ModuleCache" -o "$BUILD/core-tests" Core/*.swift Flights/CampaignSave.swift Tests/CoreTests.swift
 "$BUILD/core-tests"
 xcrun swiftc -swift-version 6 -target "$ARCH-apple-macosx$MACOSX_DEPLOYMENT_TARGET" \
     -module-cache-path "$BUILD/ModuleCache" -o "$BUILD/gog-tests" Core/*.swift Tests/GOGImportTests.swift

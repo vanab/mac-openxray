@@ -18,7 +18,7 @@ and an offline importer for classic GOG installers.
   <img src="macOS/docs/launcher.png" width="610" alt="The OpenXRay launcher with the three classic games, GOG import and Metal rendering settings" />
 </p>
 
-### macOS 1.3.0 · build 18
+### macOS 1.3.1 · build 19
 
 Use a Mac with Apple silicon and macOS 14 or later. Bring your own classic game
 files. The macOS package includes the launcher and engine. Each game has its own

@@ -9,8 +9,16 @@ for plist in Contents/Info.plist "$helper/Info.plist"; do
     [[ "$(plutil -extract LSApplicationCategoryType raw -expect string "$plist")" == public.app-category.games ]]
     [[ "$(plutil -extract LSSupportsGameMode raw -expect bool "$plist")" == true ]]
 done
-LC_ALL=C grep -aq 'Mac offscreen surface' "$engine"
-LC_ALL=C grep -aq 'Offscreen window invariant failed' "$engine"
+# The player and its helper must never ship the offscreen developer runtime.
+for binary in Contents/MacOS/OpenXRay "$engine"; do
+    if LC_ALL=C grep -aEq -- '--benchmark|-mac_bench|OPENXRAY_BENCH_|Mac offscreen surface|Offscreen window invariant failed|Mac benchmark finished' "$binary"; then
+        echo "Background FPS testing found in $binary" >&2
+        exit 1
+    fi
+done
+for flag in -mac_showflight -mac_counter -mac_nocounter; do
+    LC_ALL=C grep -aFq -- "$flag" "$engine"
+done
 if LC_ALL=C grep -aEq 'QAPERF27|TRILOGY27|B26_|BRIDGE26|TIMER26|OPTIONS26|RB26 |TREE26 |FUSE26 |PPTEST26 |COST26 |AO26 |RAY26 ' "$engine"; then
     echo "Unexpected profiling code in the game executable" >&2
     exit 1

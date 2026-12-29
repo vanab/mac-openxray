@@ -22,7 +22,6 @@ enum Game: String, CaseIterable, Identifiable, Sendable {
     }
 
     var configDirectory: String { self == .soc ? "config" : "configs" }
-    var saveExtension: String { self == .cop ? "scop" : "sav" }
     var fileSystem: String { self == .soc ? "soc/fsgame.ltx" : "fsgame.ltx" }
     func archiveHint(_ strings: LauncherStrings) -> String {
         strings(self == .soc ? "folder.archives" : "folder.subfolders")

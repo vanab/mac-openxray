@@ -5,6 +5,15 @@ add_compile_definitions(
     $<$<NOT:$<CONFIG:ReleaseMasterGold>>:XRAY_EXCEPTIONS=1>
 )
 
+if(APPLE)
+    option(XRAY_MACOS_FLIGHTBENCH "Build the separate offscreen FlightBench engine" OFF)
+    if(XRAY_MACOS_FLIGHTBENCH)
+        add_compile_definitions(XR_MAC_FLIGHTBENCH)
+        # Keep the developer binary out of the app packager's input directory.
+        set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+    endif()
+endif()
+
 add_compile_options(${XRAY_ENABLE_WARNINGS})
 
 add_subdirectory(utils)

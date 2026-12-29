@@ -10,6 +10,10 @@ catalog = json.loads((root / "Resources/Localizable.xcstrings").read_text())
 languages = {"en", "ru", "uk", "de", "pl"}
 assert catalog["sourceLanguage"] == "en"
 keys = catalog["strings"]
+assert not any(k.startswith("test.") or k == "actions.report" for k in keys)
+for code in languages:
+    usage = keys["cli.usage"]["localizations"][code]["stringUnit"]["value"]
+    assert "--benchmark" not in usage and "--show-flight" in usage, code
 sources = "\n".join(p.read_text() for folder in ("Core", "Launcher")
                     for p in (root / folder).glob("*.swift"))
 # Enum values back the on-disk preferences. Test every generated key as well.

@@ -9,21 +9,17 @@ enum Main {
             OpenXRayApp.main()
             return
         }
-        let testing = first == "--benchmark" || first == "--benchmark-sun"
-        let expected = testing ? 4 : 2
-        guard let mode = testing ? .play : EngineSession.Mode(rawValue: first),
-              (expected...expected + 1).contains(options.count),
+        guard let mode = EngineSession.Mode(rawValue: first),
+              (2...3).contains(options.count),
               let game = Game(rawValue: options[1]), mode != .diagnose || options.count == 2 else {
             print(strings("cli.usage"))
             exit(first == "--help" ? 0 : 64)
         }
         do {
-            let root = options.count > expected ? URL(filePath: options[expected]) : (mode == .diagnose ? nil : game.suggestedDirectory())
-            let benchmark = testing ? Benchmark(save: URL(filePath: options[2]), csv: URL(filePath: options[3]),
-                                                sun: first == "--benchmark-sun") : nil
+            let root = options.count == 3 ? URL(filePath: options[2]) : (mode == .diagnose ? nil : game.suggestedDirectory())
             var graphics = Graphics()
             try graphics.applyOverrides(ProcessInfo.processInfo.environment)
-            let session = try EngineSession(game: game, mode: mode, root: root, graphics: graphics, benchmark: benchmark)
+            let session = try EngineSession(game: game, mode: mode, root: root, graphics: graphics)
             let result = try await session.run()
             if let summary = result.summary { print(summary.localized(strings)) }
             if result.status != 0, let log = session.log {

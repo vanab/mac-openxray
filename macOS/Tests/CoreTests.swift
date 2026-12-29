@@ -72,7 +72,6 @@ struct CoreTests {
         let profile = root.appending(path: "Мой профиль")
         let config = profile.appending(path: "user.ltx")
         let save = profile.appending(path: "savedgames/Старая ферма.sav")
-        let csv = root.appending(path: "Кадры игры.csv")
         let inputData = Data(repeating: 0xff, count: 32)
         try write(save, data: inputData)
         var graphics = Graphics(defaults: store)
@@ -113,9 +112,9 @@ struct CoreTests {
         let restored = Graphics(defaults: store)
         try check(restored.renderer == .openGL && restored.tessellation, "Lost renderer preference")
         graphics.save(to: store)
-        func session(_ mode: EngineSession.Mode, _ benchmark: Benchmark? = nil) throws -> EngineSession {
+        func session(_ mode: EngineSession.Mode) throws -> EngineSession {
             try EngineSession(game: .cs, mode: mode, root: mode == .diagnose ? nil : game,
-                              contents: contents, profile: profile, temporary: root, graphics: graphics, benchmark: benchmark)
+                              contents: contents, profile: profile, temporary: root, graphics: graphics)
         }
         try rejected("Missing fsgame") { _ = try session(.play) }
         try check(try sessions().isEmpty, "Workspace remained after initialization failure")
@@ -167,11 +166,16 @@ struct CoreTests {
         for (title, source, ext) in [(Game.soc, save, "sav"), (.cop, copSave, "scop")] {
             let data = root.appending(path: "bench/\(title.rawValue)")
             try rejected("Wrong game save extension") {
-                try Benchmark(save: title == .soc ? copSave : save, csv: csv, sun: false).prepare(in: data, game: title)
+                try CampaignSave.prepare(title == .soc ? copSave : save, in: data, game: title)
             }
-            try Benchmark(save: source, csv: csv, sun: false).prepare(in: data, game: title)
+            try CampaignSave.prepare(source, in: data, game: title)
             let copy = data.appending(path: "savedgames/benchmark.\(ext)")
             try check(try Data(contentsOf: copy) == inputData, "Wrong benchmark save name")
+            try write(copy)
+            try check(try Data(contentsOf: source) == inputData, "Measurement tool wrote to the original save")
+            try rejected("Overwrote a previous save copy") {
+                try CampaignSave.prepare(source, in: data, game: title)
+            }
         }
         let probe = try session(.diagnose)
         try check(!probe.arguments.contains("-check_data") && probe.arguments.contains("-mac_probe"), "Probe flags")
@@ -279,79 +283,54 @@ struct CoreTests {
         try check(custom.arguments.contains("-mac_counter"), "FPS counter flag")
         custom.cleanUp()
         try check(try Data(contentsOf: config) == settings, "Overwrote existing user.ltx")
-        let benchmark = Benchmark(save: save, csv: csv, sun: true)
-        try rejected("Benchmark with manual graphics accepted") { _ = try session(.play, benchmark) }
-        graphics.preset = .uncapped
-        try rejected("Benchmark with a probe accepted") { _ = try session(.diagnose, benchmark) }
         let invalidSave = root.appending(path: "Повреждённое сохранение.sav")
         try write(invalidSave, data: Data(repeating: 0, count: 32))
-        try rejected("Invalid save accepted") {
-            _ = try session(.play, Benchmark(save: invalidSave, csv: csv, sun: false))
+        try rejected("Invalid save header") {
+            try CampaignSave.prepare(invalidSave, in: root.appending(path: "bad-save"), game: .cs)
         }
-        let orbit = try session(.play, Benchmark(save: save, csv: csv, sun: false))
-        try check(orbit.arguments.contains("-mac_bench") && !orbit.arguments.contains("-mac_bench_sun"), "Wrong camera path")
-        try check(["-nosplash", "-silent_error_mode", "-no_gamepad", "-i"].allSatisfy(orbit.arguments.contains), "Missing background safety options")
-        orbit.cleanUp()
-        let test = try session(.play, benchmark)
-        let copy = test.directory.appending(path: "_appdata_/savedgames/benchmark.sav")
-        try check(try Data(contentsOf: copy) == inputData, "Benchmark save not copied")
-        try write(copy)
-        try check(try Data(contentsOf: save) == inputData, "Benchmark wrote to original save")
-        try check(test.arguments.contains("-mac_bench") && test.arguments.contains("-mac_bench_sun"), "Missing hidden test mode")
-        try check(test.arguments.contains("-mac_noshafts") && test.arguments.contains("-mac_uncapped"), "Test options")
-        try check(test.arguments.last == "server(benchmark/single/alife/load) client(localhost)", "Test command order")
-        let testReport = test.directory.appending(path: "frames.csv")
-        for invalid in ["0,0,0", "16,,15", "NaN,1,2", "16,3,-5", "17,1", "16,2,broken"] {
-            try write(testReport, data: Data("frame,update,render\n\(invalid)\n".utf8))
-            try rejected("Invalid metrics") { _ = try benchmark.publish(from: test.directory) }
+
+        // Exercise every app mode without loading SDL, touching the real profile
+        // or starting a benchmark. Only the visible flight may control the camera.
+        for legacy in ["--benchmark", "--benchmark-sun"] {
+            try check(EngineSession.Mode(rawValue: legacy) == nil, "Retired mode accepted")
         }
-        let sample = Data("frame,update,render\n10,1,9\n15,2,13\n25,3,22\n".utf8)
-        try write(testReport, data: sample)
-        try check(try benchmark.publish(from: test.directory).localized(LauncherLanguage.en.current).contains("60.00 FPS"), "Wrong mean FPS")
-        test.cleanUp()
-        try check(try Data(contentsOf: csv) == sample, "Missing CSV")
-        try rejected("Existing report overwritten") { _ = try session(.play, benchmark) }
-        try check(try Data(contentsOf: config) == settings, "Benchmark overwrote settings")
-        let cancelledCSV = root.appending(path: "Остановленный тест.csv")
-        let cancel = try session(.play, Benchmark(save: save, csv: cancelledCSV, sun: false))
+        for mode in [EngineSession.Mode.diagnose, .check, .play, .showFlight] {
+            let launch = try session(mode)
+            defer { launch.cleanUp() }
+            try check(!launch.arguments.contains(where: { $0.hasPrefix("-mac_bench") || $0 == "-mac_showbench" }),
+                      "Measurement flag in app mode")
+            try check(!launch.arguments.contains(where: { $0.contains("benchmark/single/") }), "Unexpected save load")
+            try check(launch.arguments.contains("-mac_showflight") == (mode == .showFlight), "Implicit camera")
+            try check(!fm.fileExists(atPath: launch.directory.appending(path: "frames.csv").path), "Unexpected FPS log")
+        }
+        try check(!fm.fileExists(atPath: profile.appending(path: "benchmarks").path), "Unexpected report directory")
+        try check(try sessions().isEmpty, "Leaked a launch directory")
+
+        // Terminate a visible presentation promptly when its owner cancels.
+        let cancel = try session(.showFlight)
         let cancelled = Task {
             withUnsafeCurrentTask { $0?.cancel() }
             return try await cancel.run()
         }
         do {
             _ = try await cancelled.value
-            throw TestFailure("Cancelled benchmark succeeded")
+            throw TestFailure("Cancelled flight succeeded")
         } catch is CancellationError { checks += 1 }
-        try check(!fm.fileExists(atPath: cancelledCSV.path), "Cancelled test created a report")
-        // Test the launcher-to-helper boundary without initializing a display.
+        try check(try sessions().isEmpty, "Cancelled flight leaked its workspace")
         try fm.removeItem(at: helper)
-        let mock = """
+        let runningHelper = """
         #!/bin/sh
         set -eu
-        test "$SDL_MAC_BACKGROUND_APP" = 1
         test "$ALSOFT_DRIVERS" = null
-        test -n "$OPENXRAY_BENCH_SURFACE"
-        test -n "$OPENXRAY_RENDER_PERCENT"
-        test -s _appdata_/savedgames/benchmark.sav
-        echo 'frame,update,render' > frames.csv
-        echo '16.5,1,15.5' >> frames.csv
-        echo '17,2,15' >> frames.csv
-        echo '16.5,1.5,15' >> frames.csv
+        test -s flight.txt
+        test ! -d _appdata_/savedgames
+        echo ready > started
+        exec /bin/sleep 15
 
         """
-        try write(helper, data: Data(mock.utf8))
-        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: helper.path)
-        let completedCSV = root.appending(path: "Фоновый тест.csv")
-        let completed = try session(.play, Benchmark(save: save, csv: completedCSV, sun: true))
-        let report = try await completed.run()
-        try check(report.status == 0 && report.summary?.localized(LauncherLanguage.en.current).contains("60.00 FPS") == true, "Background test failed")
-        try check(try String(contentsOf: completedCSV, encoding: .utf8).hasPrefix("frame,update,render"), "No benchmark CSV")
-        // Exercise the Stop button's cancellation path after a process has
-        // started and written frames, without initializing SDL or a window.
-        let runningHelper = mock + "\necho ready > started\nexec /bin/sleep 15\n"
         try write(helper, data: Data(runningHelper.utf8))
         try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: helper.path)
-        let running = try session(.play, Benchmark(save: save, csv: cancelledCSV, sun: true))
+        let running = try session(.showFlight)
         let marker = running.directory.appending(path: "started")
         let task = Task { try await running.run() }
         let clock = ContinuousClock()
@@ -364,11 +343,10 @@ struct CoreTests {
         task.cancel()
         do {
             _ = try await task.value
-            throw TestFailure("Running benchmark ignored cancellation")
+            throw TestFailure("Running flight ignored cancellation")
         } catch is CancellationError { checks += 1 }
         try check(started, "Test helper never started")
         try check(stop.duration(to: clock.now) < .seconds(5), "Stopping did not terminate the child promptly")
-        try check(!fm.fileExists(atPath: cancelledCSV.path), "Interrupted benchmark published partial results")
         try check(try Data(contentsOf: save) == inputData && Data(contentsOf: config) == settings, "User data changed")
         try check(try sessions().isEmpty, "Temporary session leak")
         print("OK · \(checks) checks")

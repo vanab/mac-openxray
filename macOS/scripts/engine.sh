@@ -1,6 +1,16 @@
 #!/bin/bash
 source "$(dirname "$0")/env.sh"
 
+native="$BUILD/native"
+flightbench=OFF
+if [[ $# == 1 && "$1" == --flightbench ]]; then
+    native="$BUILD/native-flightbench"
+    flightbench=ON
+elif [[ $# != 0 ]]; then
+    echo "Usage: $0 [--flightbench]" >&2
+    exit 64
+fi
+
 # Skip Windows/RISC-V SDKs and the separate luabind CI test plugin.
 git -C "$SOURCE" submodule update --init --depth 1 --jobs 4 \
     Externals/{LuaJIT,luabind,GameSpy,gli,sse2neon,imgui}
@@ -20,7 +30,7 @@ if [[ ! -f "$vm/.$key" ]]; then
     mv "$tmp" "$vm"
 fi
 
-cmake -S "$SOURCE" -B "$BUILD/native" -G Ninja \
+cmake -S "$SOURCE" -B "$native" -G Ninja -DXRAY_MACOS_FLIGHTBENCH="$flightbench" \
     -DCMAKE_C_FLAGS="-ffile-prefix-map=\"$SOURCE\"=." -DCMAKE_CXX_FLAGS="-ffile-prefix-map=\"$SOURCE\"=." \
     -DCMAKE_OBJCXX_FLAGS="-ffile-prefix-map=\"$SOURCE\"=." \
     -DCMAKE_OSX_ARCHITECTURES="$ARCH" -DCMAKE_OSX_SYSROOT="$SDKROOT" \
@@ -34,4 +44,4 @@ cmake -S "$SOURCE" -B "$BUILD/native" -G Ninja \
     -DCMAKE_OBJCXX_FLAGS_RELEASEMASTERGOLD="-O2 -DNDEBUG" \
     -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH=@executable_path/../Frameworks \
     -DCPACK_GENERATOR=ZIP -DXRAY_MACOS_PROBE="$ROOT/Probe.cpp"
-cmake --build "$BUILD/native" --target xr_3da --parallel "$JOBS"
+cmake --build "$native" --target xr_3da --parallel "$JOBS"

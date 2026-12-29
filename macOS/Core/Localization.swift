@@ -71,7 +71,6 @@ enum LauncherMessage: Equatable, Sendable, ExpressibleByStringLiteral {
     case text(String, [String])
     case game(String, Game, [String])
     case flight(Double)
-    case benchmark(Double, Double, Double, Int)
     case verbatim(String)
 
     init(stringLiteral key: String) { self = .text(key, []) }
@@ -86,9 +85,6 @@ enum LauncherMessage: Equatable, Sendable, ExpressibleByStringLiteral {
         case let .text(key, values): strings.formatted(key, values)
         case let .game(key, game, values): strings.formatted(key, [game.title(strings)] + values)
         case let .flight(fps): strings("flight.summary", strings.number(fps, digits: 1))
-        case let .benchmark(fps, p95, p99, count):
-            strings("test.summary", strings.number(fps, digits: 2), strings.number(p95, digits: 2),
-                    strings.number(p99, digits: 2), count.formatted(.number.locale(strings.locale)))
         }
     }
 }

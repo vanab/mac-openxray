@@ -53,7 +53,22 @@ setting and keep the save and display mode fixed.
 
 - Fullscreen requires `2160` and uses the built-in display if available.
   Verify Game Mode in macOS. Press Escape or switch apps to cancel.
-- Without `--fullscreen`, rendering is offscreen at `1080`, `1440` or `2160`.
-  This skips display presentation and changes the workload.
 - Omitting the save selects four 9-second scenery flyovers without a live
   campaign. Keep these results separate from the panoramas above.
+
+## Offscreen measurements for developers
+
+Starting with build 19 the launcher and the game in the installer have no
+background FPS test. The measurement tool requires an explicit display mode.
+For an offscreen run, build FlightBench and supply its directory. The tool
+uses the separate engine from FlightBench and the app's game resources.
+
+```sh
+make -C macOS flights measure
+macOS/.build/measure --offscreen macOS/dist/FlightBench macOS/dist/OpenXRay.app soc \
+  "/path/to/Shadow of Chernobyl" metal 2160 /tmp/cordon-offscreen.csv \
+  "/path/to/cordon.sav"
+```
+
+Offscreen mode accepts `1080`, `1440` or `2160`. It skips display presentation
+and changes the workload. Compare these results only with other offscreen runs.
