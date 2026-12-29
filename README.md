@@ -9,8 +9,13 @@
 <h1 align="center">OpenXRay for macOS</h1>
 
 **mac-openxray** runs the classic S.T.A.L.K.E.R. trilogy natively on Apple silicon.
-The macOS branch includes a SwiftUI launcher, Metal R4 with tessellation, OpenGL R3
+The port includes a SwiftUI launcher, Metal R4 with tessellation, OpenGL R3
 and an offline importer for classic GOG installers.
+
+**[Download the macOS installer](https://github.com/vanab/mac-openxray/releases/download/macos-v1.3.1/OpenXRay-1.3.1-macOS-arm64.pkg)** · [Portable app (ZIP)](https://github.com/vanab/mac-openxray/releases/download/macos-v1.3.1/OpenXRay-macOS-arm64.zip) · [Release notes and checksums](https://github.com/vanab/mac-openxray/releases/tag/macos-v1.3.1)
+
+Requires Apple silicon, macOS 14 or later and your own classic game files.
+The app is signed locally. The installer is unsigned and the build has no Apple notarization.
 
 [Mac setup and build guide](macOS/README.md) · [Инструкция на русском](macOS/README.ru.md) · [Upstream project](https://github.com/OpenXRay/xray-16)
 
@@ -18,11 +23,10 @@ and an offline importer for classic GOG installers.
   <img src="macOS/docs/launcher.png" width="610" alt="The OpenXRay launcher with the three classic games, GOG import and Metal rendering settings" />
 </p>
 
-### macOS 1.3.1 · build 19
+### macOS 1.3.1 · build 20
 
-Use a Mac with Apple silicon and macOS 14 or later. Bring your own classic game
-files. The macOS package includes the launcher and engine. Each game has its own
-profile. The launcher speaks English, Russian, Ukrainian, German and Polish.
+The package includes the launcher and engine. Each game has its own profile.
+The launcher supports English, Russian, Ukrainian, German and Polish.
 
 | Classic game | Version | macOS support |
 | --- | --- | --- |
@@ -30,10 +34,10 @@ profile. The launcher speaks English, Russian, Ukrainian, German and Polish.
 | Clear Sky | 1.5.10 | Single player |
 | Call of Pripyat | 1.6.02 | Single player |
 
-Build the installer from a Git checkout of the `macos` branch with
+Build this version from a Git checkout of the `macos-v1.3.1` tag with
 `make -C macOS installer`. See [build requirements](macOS/README.md#build-from-source).
 Enhanced Edition is unsupported. This independent port is based on
-[OpenXRay e973013](https://github.com/OpenXRay/xray-16/tree/e973013044fd9afcfa4eb214a811988d14b71a0d).
+[OpenXRay 2a8e514](https://github.com/OpenXRay/xray-16/tree/2a8e51405682f9aae63c184a8174b6862ef8ef5d).
 See [License.txt](License.txt) for the original project terms.
 
 ### 4K AVG FPS on Apple M2 Max

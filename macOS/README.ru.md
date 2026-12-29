@@ -2,11 +2,13 @@
 
 [English](README.md) · [О проекте](../README.md)
 
-Версия 1.3.1 (19) рассчитана на Mac с Apple Silicon и macOS 14 или новее.
+Версия 1.3.1 (20) рассчитана на Mac с Apple Silicon и macOS 14 или новее.
 Понадобится собственная копия хотя бы одной классической игры. Игровые архивы,
 моды и сохранения в поставку не входят.
 
 ## Установка
+
+[Установщик (PKG)](https://github.com/vanab/mac-openxray/releases/download/macos-v1.3.1/OpenXRay-1.3.1-macOS-arm64.pkg) · [Приложение (ZIP)](https://github.com/vanab/mac-openxray/releases/download/macos-v1.3.1/OpenXRay-macOS-arm64.zip) · [Контрольные суммы и описание версии](https://github.com/vanab/mac-openxray/releases/tag/macos-v1.3.1)
 
 1. Закройте игру и обычный лаунчер OpenXRay.
 2. Откройте `OpenXRay-1.3.1-macOS-arm64.pkg`. Программа установится в
@@ -103,9 +105,11 @@ Enhanced Edition не поддерживается. Поддержка «Тен�
 
 Нужны полный Xcode с поддержкой Swift 6, Git, CMake, Ninja и pkg-config.
 Первая сборка скачивает подмодули и зависимости с проверкой SHA-256.
-Выполняйте команды в локальной копии ветки `macos`.
+Для сборки версии 1.3.1 используйте тег `macos-v1.3.1`.
 
 ```sh
+git clone --branch macos-v1.3.1 https://github.com/vanab/mac-openxray.git
+cd mac-openxray
 brew install cmake ninja pkgconf
 JOBS=4 make -C macOS installer
 make -C macOS test

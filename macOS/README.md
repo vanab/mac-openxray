@@ -2,11 +2,13 @@
 
 [Русский](README.ru.md) · [Project overview](../README.md)
 
-Version 1.3.1 (19) targets Apple silicon Macs running macOS 14 or later.
+Version 1.3.1 (20) targets Apple silicon Macs running macOS 14 or later.
 You need the original retail files of at least one classic game. The engine
 and launcher include no commercial game archives, saves or third-party mods.
 
 ## Install the application
+
+[Installer (PKG)](https://github.com/vanab/mac-openxray/releases/download/macos-v1.3.1/OpenXRay-1.3.1-macOS-arm64.pkg) · [Portable app (ZIP)](https://github.com/vanab/mac-openxray/releases/download/macos-v1.3.1/OpenXRay-macOS-arm64.zip) · [Checksums and release notes](https://github.com/vanab/mac-openxray/releases/tag/macos-v1.3.1)
 
 1. Quit the standard OpenXRay launcher and game.
 2. Open `OpenXRay-1.3.1-macOS-arm64.pkg`. The per-user installer targets
@@ -96,7 +98,7 @@ build needs network access for pinned submodules and dependency archives.
 Start in a Git checkout so the build can initialize those submodules.
 
 ```sh
-git clone --branch macos https://github.com/vanab/mac-openxray.git
+git clone --branch macos-v1.3.1 https://github.com/vanab/mac-openxray.git
 cd mac-openxray
 brew install cmake ninja pkgconf
 JOBS=4 make -C macOS installer
