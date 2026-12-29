@@ -625,7 +625,7 @@ bool CInput::iGetAsyncMousePos(Ivector2& p, bool global /*= false*/) const
 bool CInput::iSetMousePos(const Ivector2& p, bool global /*= false*/) const
 {
 #ifdef XR_PLATFORM_APPLE
-    if (MacBenchmark::hidden || MacBenchmark::flight)
+    if (MacBenchmark::passiveInput())
         return false;
 #endif
     if (global)
@@ -646,7 +646,7 @@ bool CInput::iSetMousePos(const Ivector2& p, bool global /*= false*/) const
 void CInput::GrabInput(const bool grab)
 {
 #ifdef XR_PLATFORM_APPLE
-    if (MacBenchmark::hidden || MacBenchmark::flight)
+    if (MacBenchmark::passiveInput())
         return;
 #endif
     // Self descriptive
@@ -672,7 +672,7 @@ bool CInput::InputIsGrabbed() const
 void CInput::ShowCursor(const bool show)
 {
 #ifdef XR_PLATFORM_APPLE
-    if (MacBenchmark::hidden || MacBenchmark::flight)
+    if (MacBenchmark::passiveInput())
         return;
 #endif
     SDL_ShowCursor(show ? SDL_TRUE : SDL_FALSE);
@@ -681,7 +681,7 @@ void CInput::ShowCursor(const bool show)
 void CInput::SetCursor(const SDL_SystemCursor cursor)
 {
 #ifdef XR_PLATFORM_APPLE
-    if (MacBenchmark::hidden || MacBenchmark::flight)
+    if (MacBenchmark::passiveInput())
         return;
 #endif
     SDL_Cursor* expected_cursor = mouseCursors[cursor] ? mouseCursors[cursor] : mouseCursors[ImGuiMouseCursor_Arrow];
@@ -790,6 +790,13 @@ void CInput::OnAppDeactivate(void)
 void CInput::OnFrame(void)
 {
     ZoneScoped;
+
+#ifdef XR_PLATFORM_APPLE
+    // Escape and focus loss are handled by the presentation event loop.
+    // Player movement and weapon input must not affect the timed panorama.
+    if (MacBenchmark::visiblePanorama)
+        return;
+#endif
 
     if (AltF4Pressed)
         return;

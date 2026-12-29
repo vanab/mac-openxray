@@ -1,4 +1,4 @@
-.PHONY: all dependencies engine unpackers package installer verify test preview metal-test smoke flights
+.PHONY: all dependencies engine unpackers package installer verify test preview metal-test smoke flights measure
 
 all: package
 
@@ -19,6 +19,13 @@ installer: package
 
 flights: engine
 	./scripts/flights.sh
+
+measure: .build/measure
+
+.build/measure: $(wildcard Core/*.swift) Flights/Measure.swift
+	mkdir -p .build
+	xcrun swiftc -swift-version 6 -target arm64-apple-macosx14.0 \
+		-module-cache-path "$(CURDIR)/.build/ModuleCache" -o $@ $^
 
 verify:
 	./scripts/verify.sh

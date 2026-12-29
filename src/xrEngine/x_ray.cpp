@@ -460,8 +460,8 @@ int CApplication::Run()
     Device.Run();
 
 #ifdef XR_PLATFORM_APPLE
-    const bool showFlight = MacBenchmark::flight && !MacBenchmark::hidden;
-    if (showFlight)
+    const bool presentation = (MacBenchmark::flight || MacBenchmark::visiblePanorama) && !MacBenchmark::hidden;
+    if (presentation)
     {
         const bool windowed = std::strstr(Core.Params, "-mac_window ") != nullptr;
         SDL_ShowCursor(windowed ? SDL_ENABLE : SDL_DISABLE);
@@ -476,23 +476,24 @@ int CApplication::Run()
             return 1;
         }, nullptr);
     }
-    bool reportedFlight = false;
+    bool reportedDisplay = false;
 #endif
     while (!SDL_QuitRequested()) // SDL_PumpEvents is here
     {
 #ifdef XR_PLATFORM_APPLE
-        if (showFlight)
+        if (presentation)
         {
             const Uint32 flags = SDL_GetWindowFlags(Device.m_sdlWnd);
             if (SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_ESCAPE])
                 break;
-            if (!reportedFlight && (flags & SDL_WINDOW_INPUT_FOCUS))
+            if (!reportedDisplay && (flags & SDL_WINDOW_INPUT_FOCUS))
             {
-                reportedFlight = true;
-                Msg("* Mac visible flight display %d, fullscreen %d, focus 1",
+                reportedDisplay = true;
+                Msg(MacBenchmark::flight ? "* Mac visible flight display %d, fullscreen %d, focus 1" :
+                    "* Mac visible panorama display %d, fullscreen %d, focus 1",
                     SDL_GetWindowDisplayIndex(Device.m_sdlWnd), !!(flags & SDL_WINDOW_FULLSCREEN));
             }
-            if (reportedFlight && !(flags & SDL_WINDOW_INPUT_FOCUS))
+            if (reportedDisplay && !(flags & SDL_WINDOW_INPUT_FOCUS))
                 break;
         }
 #endif

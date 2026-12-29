@@ -13,6 +13,7 @@ struct MacBenchmark
 {
     static inline bool enabled = false;
     static inline bool hidden = false;
+    static inline bool visiblePanorama = false;
     static inline bool sun = false;
     static inline bool flight = false;
     static inline int preview = -1;
@@ -31,20 +32,26 @@ struct MacBenchmark
     static void configure(pcstr args)
     {
         // Keep hidden set during shutdown, even after recording has stopped.
-        enabled = hidden = std::strstr(args, "-mac_bench") != nullptr;
-        if (!hidden)
+        hidden = std::strstr(args, "-mac_bench") != nullptr;
+        visiblePanorama = !hidden && std::strstr(args, "-mac_showbench ") != nullptr;
+        enabled = hidden || visiblePanorama;
+        if (!enabled)
             return;
         flight = std::strstr(args, "-mac_flight ") != nullptr;
         sun = std::strstr(args, "-mac_bench_sun") != nullptr;
         capture = std::getenv("OPENXRAY_BENCH_CAPTURE") != nullptr;
         if (const char* length = std::getenv("OPENXRAY_BENCH_SECONDS"))
             seconds = std::clamp(std::atoi(length), 5, 300);
+        if (!hidden)
+            return;
 
         // Without the Cocoa background hint SDL may activate an application
         // even when its only window was created with SDL_WINDOW_HIDDEN.
         SDL_SetHintWithPriority(SDL_HINT_MAC_BACKGROUND_APP, "1", SDL_HINT_OVERRIDE);
         SDL_SetHintWithPriority(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1", SDL_HINT_OVERRIDE);
     }
+
+    static bool passiveInput() { return hidden || flight || visiblePanorama; }
 
     static void verifyWindow(SDL_Window* window)
     {

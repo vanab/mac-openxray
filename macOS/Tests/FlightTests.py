@@ -18,6 +18,24 @@ import show
 import telemetry as t
 
 
+class PublishedResults(unittest.TestCase):
+    def test_trilogy_panoramas(self):
+        path = Path(__file__).resolve().parents[1] / 'docs' / 'm2-max.csv'
+        with path.open(encoding='utf-8') as stream:
+            rows = list(csv.DictReader(stream))
+        modes = ('metal', 'metal-no-tess', 'opengl')
+        expected = [(game, mode) for game in ('soc', 'cs', 'cop') for mode in modes]
+        self.assertCountEqual([(row['game'], row['mode']) for row in rows], expected)
+        for row in rows:
+            with self.subTest(game=row['game'], mode=row['mode']):
+                self.assertEqual((row['width'], row['height']), ('3840', '2160'))
+                elapsed = float(row['elapsed_ms'])
+                self.assertAlmostEqual(elapsed, 12000, delta=500)
+                frames = int(row['frames'])
+                self.assertGreater(frames, 0)
+                self.assertEqual(row['avg_fps'], f'{1000 * frames / elapsed:.1f}')
+
+
 class FlightTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

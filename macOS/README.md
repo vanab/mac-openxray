@@ -80,6 +80,12 @@ installation in a different language, select its folder.
 - To uninstall the app, remove `~/Applications/OpenXRay.app`. Game data and
   profiles are separate and remain on disk.
 
+## Performance
+
+See [4K AVG FPS on an M2 Max](../README.md#4k-avg-fps-on-apple-m2-max) for
+the three classic games and [how to repeat the comparison](docs/Performance.md)
+with a copy of your own save.
+
 ## Build from source
 
 Install full Xcode with Swift 6 and the macOS SDK, Git, CMake, Ninja and
@@ -108,6 +114,7 @@ the result automatically.
 | `make test` | Check launcher state, localizations, import fixtures and engine regressions |
 | `make preview` | Render the launcher and import dialog in all five languages off screen |
 | `make metal-test` | Exercise Metal draws and pixel readback without a visible window |
+| `make measure` | Build the frame timing tool without launching a game |
 | `make smoke` | Run engine diagnostics in both renderers for all three games |
 
 Use `macOS/dist/OpenXRay.app/Contents/MacOS/OpenXRay --help` for CLI options.

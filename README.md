@@ -36,6 +36,22 @@ Enhanced Edition is unsupported. This independent port is based on
 [OpenXRay e973013](https://github.com/OpenXRay/xray-16/tree/e973013044fd9afcfa4eb214a811988d14b71a0d).
 See [License.txt](License.txt) for the original project terms.
 
+### 4K AVG FPS on Apple M2 Max
+
+We tested a 38-core GPU at maximum settings and a fixed 3840 × 2160 in
+fullscreen with Game Mode. For each game, we loaded the same campaign save
+and repeated a 12-second camera turn in each mode with no mods installed.
+
+| Game and scene | Metal R4 with tessellation | Metal R4 without tessellation | OpenGL R3 |
+| --- | ---: | ---: | ---: |
+| Shadow of Chernobyl · Cordon | **110.5** | 119.5 | 74.6 |
+| Clear Sky · Great Swamps | **83.7** | 90.9 | 62.2 |
+| Call of Pripyat · Zaton | **127.8** | 133.2 | 94.8 |
+
+The game was uncapped. Combat, heavy weather and other locations can run slower.
+[Test conditions and instructions](macOS/docs/Performance.md) ·
+[Frame counts and timings](macOS/docs/m2-max.csv)
+
 ---
 
 ## Upstream OpenXRay

@@ -1,0 +1,10 @@
+game,map,width,height,mode,frames,elapsed_ms,avg_fps
+soc,Cordon,3840,2160,metal,1327,12006.28833,110.5
+soc,Cordon,3840,2160,metal-no-tess,1434,12000.06569,119.5
+soc,Cordon,3840,2160,opengl,895,11999.78602,74.6
+cs,Great Swamps,3840,2160,metal,1004,11991.61044,83.7
+cs,Great Swamps,3840,2160,metal-no-tess,1091,11997.87461,90.9
+cs,Great Swamps,3840,2160,opengl,746,12000.28262,62.2
+cop,Zaton,3840,2160,metal,1534,12000.03158,127.8
+cop,Zaton,3840,2160,metal-no-tess,1599,12004.19082,133.2
+cop,Zaton,3840,2160,opengl,1137,11999.20762,94.8
