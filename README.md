@@ -6,9 +6,41 @@
   </p>
 </div>
 
-<h1 align="center">
-  OpenXRay
-</h1>
+<h1 align="center">OpenXRay for macOS</h1>
+
+**mac-openxray** runs the classic S.T.A.L.K.E.R. trilogy natively on Apple silicon.
+The macOS branch includes a SwiftUI launcher, Metal R4 with tessellation, OpenGL R3
+and an offline importer for classic GOG installers.
+
+[Mac setup and build guide](macOS/README.md) · [Инструкция на русском](macOS/README.ru.md) · [Upstream project](https://github.com/OpenXRay/xray-16)
+
+<p align="center">
+  <img src="macOS/docs/launcher.png" width="610" alt="The OpenXRay launcher with the three classic games, GOG import and Metal rendering settings" />
+</p>
+
+### macOS 1.3.0 · build 18
+
+Use a Mac with Apple silicon and macOS 14 or later. Bring your own classic game
+files. The macOS package includes the launcher and engine. Each game has its own
+profile. The launcher speaks English, Russian, Ukrainian, German and Polish.
+
+| Classic game | Version | macOS support |
+| --- | --- | --- |
+| Shadow of Chernobyl | 1.0006 | Experimental |
+| Clear Sky | 1.5.10 | Single player |
+| Call of Pripyat | 1.6.02 | Single player |
+
+Build the installer from a Git checkout of the `macos` branch with
+`make -C macOS installer`. See [build requirements](macOS/README.md#build-from-source).
+Enhanced Edition is unsupported. This independent port is based on
+[OpenXRay e973013](https://github.com/OpenXRay/xray-16/tree/e973013044fd9afcfa4eb214a811988d14b71a0d).
+See [License.txt](License.txt) for the original project terms.
+
+---
+
+## Upstream OpenXRay
+
+The original project's overview and cross-platform documentation follow.
 
 **OpenXRay** is an improved version of the X-Ray Engine, the game engine used in the world-famous S.T.A.L.K.E.R. game series by GSC Game World.
 
