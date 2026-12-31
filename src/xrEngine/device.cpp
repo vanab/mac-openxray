@@ -517,6 +517,27 @@ void CRenderDevice::Run()
 void CRenderDevice::Shutdown()
 {
     ZoneScoped;
+#ifdef XR_PLATFORM_APPLE
+    // SDL_QUIT, Escape and a flight losing focus can end the loop before
+    // KERNEL:disconnect. Release lights while SpatialSpace is still alive.
+    precache_light.destroy();
+    if (g_pGameLevel && g_pGamePersistent)
+    {
+        if (g_pGameLevel->bReady && g_loading_events.empty())
+        {
+            Console->Hide();
+            g_pGameLevel->net_Stop();
+            g_pGamePersistent->DestroyLevel(g_pGameLevel);
+            g_pGamePersistent->Disconnect();
+        }
+        else
+        {
+            // net_Stop requires a fully initialized game. The renderer
+            // checks its own load state and can unload independently.
+            GEnv.Render->level_Unload();
+        }
+    }
+#endif
     seqAppEnd.Process();
 }
 
