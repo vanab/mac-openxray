@@ -58,6 +58,12 @@ void CUICheckButton::InitTexture2(LPCSTR texture_name)
 {
     CUI3tButton::InitTexture(texture_name); // "ui_checker"
     Frect r = m_background->Get(S_Enabled)->GetStaticItem()->GetTextureRect();
+    if (ShadowOfChernobylMode && 0 == xr_strcmp(texture_name, "ui_checker") && r.height() > 0.f)
+    {
+        // SoC includes the label in the clickable row. Fit only the state images to the row height.
+        const float iconWidth = GetHeight() * r.width() / r.height() * UI().get_current_kx();
+        m_background->SetWidth(_min(GetWidth(), iconWidth));
+    }
     TextItemControl()->m_TextOffset.x = TextItemControl()->m_TextOffset.x + r.width();
 }
 
