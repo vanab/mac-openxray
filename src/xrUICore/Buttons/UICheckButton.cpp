@@ -58,11 +58,30 @@ void CUICheckButton::InitTexture2(LPCSTR texture_name)
 {
     CUI3tButton::InitTexture(texture_name); // "ui_checker"
     Frect r = m_background->Get(S_Enabled)->GetStaticItem()->GetTextureRect();
-    if (ShadowOfChernobylMode && 0 == xr_strcmp(texture_name, "ui_checker") && r.height() > 0.f)
+    const bool classicChecker = (ShadowOfChernobylMode || ClearSkyMode) && 0 == xr_strcmp(texture_name, "ui_checker");
+    const bool copChecker = CallOfPripyatMode && 0 == xr_strcmp(texture_name, "ui_inGame2_checkbox");
+    if (classicChecker || copChecker)
     {
-        // SoC includes the label in the clickable row. Fit only the state images to the row height.
-        const float iconWidth = GetHeight() * r.width() / r.height() * UI().get_current_kx();
-        m_background->SetWidth(_min(GetWidth(), iconWidth));
+        // Fit each image separately. In Clear Sky the highlighted image is wider.
+        // Keep the clickable area and label position specified by the layout.
+        const float kx = UI().get_current_kx();
+        for (const auto state : { S_Enabled, S_Disabled, S_Highlighted, S_Touched })
+        {
+            auto* image = m_background->Get(state);
+            if (!image)
+                continue;
+            const Frect rect = image->GetStaticItem()->GetTextureRect();
+            if (rect.width() <= 0.f || rect.height() <= 0.f)
+                continue;
+
+            const float aspect = rect.width() / rect.height() * kx;
+            const float width = _min(GetWidth(), GetHeight() * aspect);
+            const float height = _min(GetHeight(), GetWidth() / aspect);
+            // Only SoC uses a wide hit area that includes the label.
+            const float x = ShadowOfChernobylMode ? 0.f : (GetWidth() - width) * 0.5f;
+            image->SetWndPos(Fvector2().set(x, (GetHeight() - height) * 0.5f));
+            image->SetWndSize(Fvector2().set(width, height));
+        }
     }
     TextItemControl()->m_TextOffset.x = TextItemControl()->m_TextOffset.x + r.width();
 }
