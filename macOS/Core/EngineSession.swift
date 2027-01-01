@@ -75,7 +75,7 @@ struct EngineSession: Sendable {
                 }
                 log = saved.appending(path: "logs/launcher.log")
                 arguments = base + graphics.arguments
-                environment = graphics.environment(for: graphics.display)
+                environment = graphics.playEnvironment
             } else {
                 try manager.createDirectory(at: data, withIntermediateDirectories: false)
                 log = nil

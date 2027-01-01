@@ -32,16 +32,20 @@ struct GraphicsSelection: View {
                 .labelsHidden()
                 .frame(minWidth: 204, maxWidth: .infinity, alignment: .leading)
                 Text(strings("graphics.resolution")).padding(.leading, 10).accessibilityHidden(true)
-                Picker(strings("graphics.resolution"), selection: $graphics.selectedResolution) {
-                    Text(verbatim: "3840 × 2160 · 4K").tag(Graphics.Resolution.fixed4K)
-                    ForEach(Graphics.scales, id: \.self) { percent in
-                        Text(verbatim: "\(graphics.resolution(percent, display: display)) · \(percent)%")
-                            .tag(Graphics.Resolution.scaled(percent))
+                if graphics.screen == .game {
+                    Text(strings("preset.custom")).foregroundStyle(.secondary)
+                } else {
+                    Picker(strings("graphics.resolution"), selection: $graphics.selectedResolution) {
+                        Text(verbatim: "3840 × 2160 · 4K").tag(Graphics.Resolution.fixed4K)
+                        ForEach(Graphics.scales, id: \.self) { percent in
+                            Text(verbatim: "\(graphics.resolution(percent, display: display)) · \(percent)%")
+                                .tag(Graphics.Resolution.scaled(percent))
+                        }
                     }
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help(strings("help.resolution"))
                 }
-                .labelsHidden()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .help(strings("help.resolution"))
             }
             GridRow {
                 Text(strings("graphics.preset")).accessibilityHidden(true)
