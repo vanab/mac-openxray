@@ -73,7 +73,9 @@ installation in a different language, select its folder.
   independently. **OpenGL R3** remains available in the renderer menu.
 - **Maximum** selects the Extreme preset at launch, either at 60 FPS or uncapped.
   Actual frame rates depend on the hardware and scene. Select **In-game
-  settings** to adjust graphics in the game. Fixed 4K renders at 3840 × 2160.
+  settings** under **Graphics** to adjust quality in the game. Select it under
+  **Display** as well to keep the game's saved resolution and window mode.
+  Other display modes retain the launcher scale or fixed 4K (3840 × 2160).
 - The **Check** menu offers a windowed flythrough. **Show FPS** controls the
   in-game counter. Background benchmarks are available separately to developers.
 - **Profile** opens settings, logs and saves for this game under

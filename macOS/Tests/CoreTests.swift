@@ -282,6 +282,24 @@ struct CoreTests {
         try check(!custom.arguments.contains("-mac_extreme") && !custom.arguments.contains("-mac_far"), "Overrode custom preset")
         try check(custom.arguments.contains("-mac_counter"), "FPS counter flag")
         custom.cleanUp()
+        try check(graphics.playEnvironment == graphics.environment(for: graphics.display),
+                  "Custom quality changed the selected display")
+        graphics.selectedResolution = .fixed4K
+        graphics.screen = .game
+        graphics.save(to: store)
+        graphics = Graphics(defaults: store)
+        try check(graphics.screen == .game && graphics.selectedResolution == .fixed4K,
+                  "Lost display preferences across launches")
+        try check(graphics.playEnvironment == graphics.rendererEnvironment,
+                  "Overrode the game's resolution with launcher display settings")
+        let manual = try session(.play)
+        try check(!manual.arguments.contains("-mac_extreme") && !manual.arguments.contains("-mac_window"),
+                  "Unexpected in-game display arguments")
+        manual.cleanUp()
+        try check(graphics.environment(for: retina)["OPENXRAY_DISPLAY_ORIGIN"] == "180,1080",
+                  "In-game settings changed the flythrough display")
+        graphics.screen = .internalDisplay
+        try check(graphics.playEnvironment["OPENXRAY_FIXED_4K"] == "1", "Lost fixed UHD after switching back")
         try check(try Data(contentsOf: config) == settings, "Overwrote existing user.ltx")
         let invalidSave = root.appending(path: "Повреждённое сохранение.sav")
         try write(invalidSave, data: Data(repeating: 0, count: 32))

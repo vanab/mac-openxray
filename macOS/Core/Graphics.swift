@@ -8,10 +8,12 @@ struct Graphics: Equatable, Sendable {
     }
 
     enum Screen: String, CaseIterable, Identifiable, Sendable {
-        case internalDisplay, primary, window
+        case internalDisplay, primary, window, game
 
         var id: String { rawValue }
-        func title(_ strings: LauncherStrings) -> String { strings("screen.\(rawValue)") }
+        func title(_ strings: LauncherStrings) -> String {
+            self == .game ? strings("preset.custom") : strings("screen.\(rawValue)")
+        }
     }
 
     enum Preset: String, CaseIterable, Identifiable, Sendable {
@@ -136,6 +138,12 @@ struct Graphics: Equatable, Sendable {
         ]
         return preset.arguments + quality + (screen == .window ? ["-mac_window"] : []) +
             [showFPS ? "-mac_counter" : "-mac_nocounter"]
+    }
+
+    // Only gameplay can use the monitor, window mode and pixel size saved in user.ltx.
+    // The flythrough has its own window and still needs the launcher display settings.
+    var playEnvironment: [String: String] {
+        screen == .game ? rendererEnvironment : environment(for: display)
     }
 
     func renderPercent(_ percent: Int, display: Display) -> Int {
