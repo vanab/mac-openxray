@@ -389,8 +389,9 @@ bool CUIActorMenu::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
     InfoCurItem(NULL);
 
-    // In SoC, Use also defaults to UI Accept. Close the box before a hovered item can consume it.
-    if (keyboard_action == WINDOW_KEY_PRESSED && ShadowOfChernobylMode && m_currMenuMode == mmDeadBodySearch &&
+    // Use also defaults to UI Accept. Close the box before a hovered item can consume it.
+    const bool classicGame = ShadowOfChernobylMode || ClearSkyMode || CallOfPripyatMode;
+    if (keyboard_action == WINDOW_KEY_PRESSED && classicGame && m_currMenuMode == mmDeadBodySearch &&
         m_pInvBox && !GetKeyboardCapturer() && IsBinded(kUSE, dik))
     {
         OnBtnExitClicked(this, nullptr);
